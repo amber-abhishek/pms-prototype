@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  Bed, Buildings, CalendarBlank, Info, CaretDown, Check, DotsThree, MagnifyingGlass, MapPin, Minus, Plus, Trash, WarningCircle, X, type Icon,
+  Bed, Buildings, CalendarBlank, CurrencyGbp, GridFour, Info, ListChecks, CaretDown, Check, DotsThree, MagnifyingGlass, MapPin, Minus, Plus, Trash, WarningCircle, X, type Icon,
 } from '../../components/icons';
 import { Button, Confirm, Field, Input, SheetFacts, SheetRow, SheetSection, cx, toneCls } from '../../components/ui';
 import { Illustration } from '../../components/Illustration';
@@ -18,15 +18,22 @@ const EYEBROW = 'font-mono text-[11px] leading-4 font-medium uppercase tracking-
 type Terms = { weeks: string; rent: string; deposit: string };
 const DEF_TERMS: Record<string, Terms> = { 'Ensuite single': { weeks: '51', rent: '212', deposit: '250' }, 'Standard single': { weeks: '44', rent: '168', deposit: '250' }, Studio: { weeks: '51', rent: '246', deposit: '300' } };
 /* Figma "B · Left rail" (4119:17380, 2026-11-19): a numbered step list down the left, one hint line per step, neutral ink. */
-const STEPS: { title: string; sub: string; tip?: string }[] = [
-  { title: 'Basics', sub: 'Name, location, layout' }, { title: 'Address', sub: 'Address and zone' }, { title: 'Units', sub: 'Blocks, floors, rooms' },
-  { title: 'Rent & terms', sub: 'Templates and dates', tip: 'Each room type becomes a rent template. Its weeks, rent and deposit apply to every room of that type, and the dates set when they can be let. You can change a single room later.' }, { title: 'Review', sub: 'Check and create' },
+/* Each step's heading carries its icon in a soft 48px grey tile: light gradient, faint bevel, slate glyph (2026-11-28). */
+const STEPS: { title: string; sub: string; icon: Icon; tip?: string }[] = [
+  { title: 'Basics', sub: 'Name, location, layout', icon: Buildings }, { title: 'Address', sub: 'Address and zone', icon: MapPin }, { title: 'Units', sub: 'Blocks, floors, rooms', icon: GridFour },
+  { title: 'Rent & terms', sub: 'Templates and dates', icon: CurrencyGbp, tip: 'Each room type becomes a rent template. Its weeks, rent and deposit apply to every room of that type, and the dates set when they can be let. You can change a single room later.' }, { title: 'Review', sub: 'Check and create', icon: ListChecks },
 ];
 /* One colour per level, from the tag-pill tones (2026-11-13): the layout cards, the previews, the Units tree and its
    counts all use it, so a level reads the same everywhere in the flow. */
-/** A level's icon on its tone at 10%, as the tag pills. */
+/** A level's icon on its tone at 10%, as the tag pills, with the step tile's soft bevel (2026-11-28): a hairline in the
+ *  tone, a white sheen fading down from the top edge, a faint drop, and a white lift under the glyph. */
 const LevelTile = ({ level, icon: I, size = 24 }: { level: Level; icon: Icon; size?: number }) => (
-  <span className={cx('rounded-md flex items-center justify-center shrink-0', toneCls[LV[level]])} style={{ width: size, height: size }}><I size={Math.round(size * 0.6)} strokeWidth={1.5} /></span>
+  <span className={cx('relative flex items-center justify-center shrink-0', size >= 32 ? 'rounded-lg' : 'rounded-md', toneCls[LV[level]])}
+    style={{ width: size, height: size, boxShadow: 'inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent), 0 1px 2px rgba(0,0,0,0.06)' }}>
+    <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit]"
+      style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.65), rgba(255,255,255,0) 75%)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -1px 0 rgba(0,0,0,0.03)' }} />
+    <I size={Math.round(size * 0.6)} strokeWidth={1.5} className="relative drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]" />
+  </span>
 );
 type Shape = { floors: boolean; flats: boolean };
 const rooms = (b: WBlock, s: Shape) => (s.floors ? b.floors : 1) * (s.flats ? b.flats : 1) * b.rpf;
@@ -42,7 +49,7 @@ export function AddPropertyWizard() {
   const [name, setName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
   const [invNo, setInvNo] = useState('');
-  const [campus, setCampus] = useState<'Durham City' | 'Queen’s Campus'>('Durham City');
+  const [campus, setCampus] = useState<'Durham City' | 'The Bailey'>('Durham City');
   const [letting, setLetting] = useState<'Weekly' | 'Monthly'>('Weekly');
   const [layoutName, setStructure] = useState('Blocks with flats');
   const shape = useLayout(layoutName);
@@ -160,21 +167,29 @@ export function AddPropertyWizard() {
           </div>
 
           <div className="flex-1 min-h-0 flex">
-            {/* Rail: 240px #FAFAFA. Current = white raised row with a green (#0B8A4C) number; done = grey disc with a check, clickable
-                to go back; upcoming = outlined grey number. */}
+            {/* Rail: 240px #FAFAFA, the current step on a white raised row. A step turns green (#0B8A4C) with a check once everything it
+                needs is filled, the current one included (2026-11-28): the disc fades to green, the number fades out and the check scales
+                in. Until then the current step is an ink number; upcoming and unfinished ones an outlined grey number. */}
             <nav aria-label="Steps" className="w-[240px] shrink-0 bg-[#FAFAFA] border-r border-[#E5E5E5] overflow-auto px-4 py-6">
               <ol className="flex flex-col gap-1">
                 {STEPS.map((s, i) => {
                   /* Done = complete and visited; a visited step with something missing says so under its name. */
-                  const cur = i === step, open = !!missing[i] && seen.includes(i) && !cur, done = !missing[i] && seen.includes(i) && !cur && i < 4;
+                  const cur = i === step, open = !!missing[i] && seen.includes(i) && !cur, done = !missing[i] && (seen.includes(i) || cur) && i < 4;
                   return (
                     <li key={s.title}>
                       <button type="button" onClick={() => go(i)} aria-current={cur ? 'step' : undefined}
                         className={cx('w-full text-left rounded-[10px] p-2.5 flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring border',
                           cur ? 'bg-white border-[#E5E5E5] shadow-[0_1px_2px_rgba(0,0,0,0.05)]' : 'border-transparent hover:bg-[#F0F0F0]')}>
-                        <span className={cx('size-6 shrink-0 rounded-full flex items-center justify-center text-xs font-medium tabular-nums',
-                          cur ? 'bg-[#0B8A4C] text-white' : done ? 'bg-[#E5E5E5] text-[#0A0A0A]' : 'bg-white border border-[#D4D4D4] text-[#737373]')}>
-                          {done ? <Check size={12} strokeWidth={2} /> : i + 1}
+                        <span className={cx('relative size-6 shrink-0 rounded-full border flex items-center justify-center text-xs font-medium tabular-nums transition-colors duration-200 ease-out motion-reduce:transition-none',
+                          done ? 'bg-[#0B8A4C] border-[#0B8A4C] text-white' : cur ? 'bg-[#0A0A0A] border-[#0A0A0A] text-white' : 'bg-white border-[#D4D4D4] text-[#737373]')}>
+                          {/* Morph (2026-11-28): the number blurs, shrinks and fades; the check then draws itself left to right.
+                              Undoing plays it back faster. */}
+                          <span aria-hidden={done} className={cx('transition-[opacity,transform,filter] ease-out motion-reduce:transition-none', done ? 'opacity-0 scale-50 blur-[2px] duration-150' : 'opacity-100 scale-100 blur-0 duration-200 delay-100')}>{i + 1}</span>
+                          <svg viewBox="0 0 24 24" aria-hidden className="absolute size-3" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} strokeDasharray={1}
+                              className={cx('motion-reduce:transition-none', done ? 'transition-[stroke-dashoffset] duration-300 ease-[cubic-bezier(0.65,0,0.35,1)] delay-100' : 'transition-[stroke-dashoffset] duration-150 ease-in')}
+                              style={{ strokeDashoffset: done ? 0 : 1 }} />
+                          </svg>
                         </span>
                         <span className="min-w-0">
                           <span className={cx('block text-sm leading-5 font-medium', cur || done ? 'text-[#0A0A0A]' : 'text-[#737373]')}>{s.title}</span>
@@ -189,7 +204,13 @@ export function AddPropertyWizard() {
             <section className="flex-1 min-w-0 overflow-auto px-8 py-6">
               {/* Hero, as the side panels: the step name at 20px Medium and one grey line under it; then r16 section cards
                   with a 48px #FAFAFA strip (SheetSection). */}
-              <div className="mb-5">
+              <div className="mb-5 flex items-center gap-3">
+                {(() => { const SI = STEPS[step].icon; return (
+                  <span aria-hidden className="size-12 shrink-0 rounded-xl border border-[#E2E2E2] bg-gradient-to-b from-[#FAFAFA] to-[#EBEBEB] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(0,0,0,0.03),0_1px_2px_rgba(0,0,0,0.06)] flex items-center justify-center text-[#64748B]">
+                    <SI size={22} strokeWidth={1.5} className="drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]" />
+                  </span>
+                ); })()}
+                <div className="min-w-0">
                 <h2 className="text-xl leading-7 font-medium text-[#0A0A0A] flex items-center gap-1.5">{STEPS[step].title}
                   {STEPS[step].tip && (
                     <Tooltip><TooltipTrigger asChild><button type="button" aria-label={`About ${STEPS[step].title}`} className="size-5 rounded-full flex items-center justify-center text-[#A3A3A3] hover:text-[#0A0A0A] outline-none focus-visible:ring-2 focus-visible:ring-ring"><Info size={16} strokeWidth={1.5} /></button></TooltipTrigger>
@@ -197,6 +218,7 @@ export function AddPropertyWizard() {
                   )}
                 </h2>
                 <p className="text-sm leading-5 text-[#737373]">{STEPS[step].sub}</p>
+                </div>
               </div>
 
               {step === 0 && (
@@ -206,7 +228,7 @@ export function AddPropertyWizard() {
                       <Field label="Property name"><Input className={i9} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setNameTouched(true)} placeholder="e.g. St Mary’s College" aria-invalid={nameTouched && !!nameErr} /><Err>{nameTouched ? nameErr : ''}</Err></Field>
                       <div className="grid grid-cols-2 gap-4">
                         <Field label="Inventory number" hint="Optional · your own reference"><Input className={cx(i9, 'font-mono')} value={invNo} onChange={(e) => setInvNo(e.target.value)} placeholder="e.g. SMC-001" /></Field>
-                        <Field label="Location"><Picker className={i9} value={campus} onChange={setCampus} options={[{ id: 'Durham City', label: 'Durham City' }, { id: 'Queen’s Campus', label: 'Queen’s Campus' }]} /></Field>
+                        <Field label="Location"><Picker className={i9} value={campus} onChange={setCampus} options={[{ id: 'Durham City', label: 'Durham City' }, { id: 'The Bailey', label: 'The Bailey' }]} /></Field>
                       </div>
                     </div>
                   </SheetSection>

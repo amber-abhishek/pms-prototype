@@ -46,7 +46,7 @@ export const choicesOf = (f: Field): string[] => f.choices ?? (f.type.startsWith
 export const pickOneType = (n: number) => `Pick one · ${n} ${n === 1 ? 'option' : 'options'}`;
 
 /** Room types offered across the seed (Durham's own categories, 2026/27), for the Room type pickers. */
-export const ROOM_TYPES = ['Standard single', 'Shared ensuite', 'Ensuite single', 'Ensuite plus', 'Twin ensuite', 'Townhouse room', 'Studio', 'One-bed flat', 'Accessible ensuite'];
+export const ROOM_TYPES = ['Twin room', 'Standard single', 'Shared ensuite', 'Ensuite single', 'Ensuite plus', 'Twin ensuite', 'Townhouse room', 'Studio', 'One-bed flat', 'Accessible ensuite'];
 
 /* ---------------- Seed ---------------- */
 const T = (label: string, tone: Tone): Tag => ({ label, tone });
@@ -159,6 +159,94 @@ export function makeInventorySeed() {
     prop({ id: 'erh', layout: 'Shared houses', name: 'South College Townhouses', campus: 'Durham City', structure: 'House', tags: [T('Self-catered', 'green'), T('Mount Oswald', 'blue')], units: 132, status: 'Inactive', address: 'The Drive, Durham DH1 3LD', zone: 'Mount Oswald', invNo: 'SCT-001',
       blocks: [{ name: 'Houses', floors: 1, flats: 11, rooms: 132, roomType: 'Townhouse room', size: 11 }],
       roomTypes: [{ name: 'Townhouse room', rooms: 132, rent: 207.57 }] }),
+    /* ---- The Bailey (2026-11-29): Durham's five peninsula colleges, researched 29 Nov 2026 from dur.ac.uk, stchads.ac.uk,
+       stjohnsdurham.ac.uk and Wikipedia. SOURCED: names, addresses, catering, total beds living in, room types offered and
+       2026/27 weekly rents (University rates: twin £169.15, standard £185.06, shared en-suite £208.71, en-suite £217.26,
+       en-suite plus £225.82, studio £249.77; postgraduate 50 weeks). Units are bed spaces, so a twin room is two units at
+       the per-person twin rent. ESTIMATED: how beds split across buildings, and floor counts, which no college publishes. */
+    /* ~500 living in (Durham college page): ~100 in the Castle, ~250 in catered Bailey blocks, the rest at New Kepier Court
+       (self-catered en-suites and studios). "Just over 30" twin rooms. Per-building split est. */
+    prop({
+      id: 'univ', layout: 'Rooms only', blockWord: 'Building', name: 'University College', campus: 'The Bailey', tags: [T('Catered', 'orange'), T('Historic building', 'grey'), T('Castle', 'purple')], units: 500, status: 'Active',
+      address: 'The Castle, Palace Green, Durham DH1 3RW', zone: 'Palace Green', invNo: 'UNIV-001', wardenPhone: '0191 334 4100',
+      blocks: [
+        { name: 'The Keep', floors: 4, flats: 2, rooms: 100, roomType: 'Standard single', size: 11 },
+        { name: 'Bailey Court', floors: 3, flats: 2, rooms: 120, roomType: 'Shared ensuite', size: 11 },
+        { name: 'Moatside', floors: 3, flats: 2, rooms: 64, roomType: 'Twin room', size: 16 },
+        { name: 'Owengate', floors: 3, flats: 2, rooms: 56, roomType: 'Standard single', size: 10 },
+        { name: 'New Kepier Court', floors: 5, flats: 4, rooms: 120, roomType: 'Ensuite plus', size: 13 },
+        { name: 'New Kepier Court Studios', floors: 5, flats: 2, rooms: 40, roomType: 'Studio', size: 20 },
+      ],
+      roomTypes: [{ name: 'Standard single', rooms: 156, rent: 185.06 }, { name: 'Shared ensuite', rooms: 120, rent: 208.71 }, { name: 'Twin room', rooms: 64, rent: 169.15 }, { name: 'Ensuite plus', rooms: 120, rent: 225.82 }, { name: 'Studio', rooms: 40, rent: 249.77 }],
+    }),
+    /* 409 living in (Durham college page). Bailey House 50 singles and Palmers Garth 57 are sourced; Jevons 57 / Pace 38
+       en-suites come from a vacation-let page (unverified); James Barber House is self-catered postgraduate. Rest est. */
+    prop({
+      id: 'hat', layout: 'Rooms only', blockWord: 'Building', name: 'Hatfield College', campus: 'The Bailey', tags: [T('Catered', 'orange'), T('Historic building', 'grey')], units: 409, status: 'Active',
+      address: 'North Bailey, Durham DH1 3RQ', zone: 'The Bailey', invNo: 'HAT-001', wardenPhone: '0191 334 4200',
+      blocks: [
+        { name: 'Melville Building', floors: 4, flats: 2, rooms: 90, roomType: 'Standard single', size: 10 },
+        { name: 'Gatehouse Block', floors: 3, flats: 2, rooms: 40, roomType: 'Twin room', size: 16 },
+        { name: 'D Stairs', floors: 3, flats: 2, rooms: 47, roomType: 'Shared ensuite', size: 11 },
+        { name: 'Jevons', floors: 4, flats: 2, rooms: 57, roomType: 'Ensuite single', size: 12 },
+        { name: 'Pace', floors: 3, flats: 2, rooms: 38, roomType: 'Ensuite single', size: 12 },
+        { name: 'Bailey House', floors: 3, flats: 2, rooms: 50, roomType: 'Standard single', size: 10 },
+        { name: 'Palmers Garth', floors: 3, flats: 2, rooms: 57, roomType: 'Standard single', size: 10 },
+        { name: 'James Barber House', floors: 3, flats: 2, rooms: 30, roomType: 'Ensuite plus', size: 13 },
+      ],
+      roomTypes: [{ name: 'Standard single', rooms: 197, rent: 185.06 }, { name: 'Twin room', rooms: 40, rent: 169.15 }, { name: 'Shared ensuite', rooms: 47, rent: 208.71 }, { name: 'Ensuite single', rooms: 95, rent: 217.26 }, { name: 'Ensuite plus', rooms: 30, rent: 210.99, weeks: 50 }],
+    }),
+    /* 200 rooms = 156 single + 44 double (St Chad's site, possibly dated) = 244 beds over ten residences. Trinity Hall 35
+       en-suite and Hallgarth Street 5 are sourced; Ramsey House ~17; the rest of the split est. Rents from St Chad's own
+       2026/27 PDF (long let, 39 weeks). */
+    prop({
+      id: 'chad', layout: 'Rooms only', blockWord: 'House', name: 'St Chad’s College', campus: 'The Bailey', tags: [T('Catered', 'orange'), T('Historic building', 'grey'), T('Recognised college', 'blue')], units: 244, status: 'Active',
+      address: '18 North Bailey, Durham DH1 3RH', zone: 'The Bailey', invNo: 'CHAD-001', wardenPhone: '0191 334 3358',
+      blocks: [
+        { name: 'Main College', floors: 4, flats: 2, rooms: 88, roomType: 'Twin room', size: 16 },
+        { name: 'Lightfoot House', floors: 3, flats: 2, rooms: 30, roomType: 'Ensuite single', size: 12 },
+        { name: 'Langford House', floors: 3, flats: 2, rooms: 20, roomType: 'Ensuite single', size: 12 },
+        { name: 'Queen’s Court', floors: 3, flats: 2, rooms: 24, roomType: 'Ensuite single', size: 12 },
+        { name: 'Epiphany House', floors: 3, flats: 2, rooms: 13, roomType: 'Ensuite single', size: 12 },
+        { name: 'Ramsey House', floors: 3, flats: 2, rooms: 17, roomType: 'Standard single', size: 10 },
+        { name: 'Grads House', floors: 3, flats: 2, rooms: 12, roomType: 'Standard single', size: 10 },
+        { name: 'Trinity Hall', floors: 3, flats: 2, rooms: 35, roomType: 'Ensuite single', size: 12 },
+        { name: 'Hallgarth Street', floors: 3, flats: 1, rooms: 5, roomType: 'Standard single', size: 10 },
+      ],
+      roomTypes: [{ name: 'Twin room', rooms: 88, rent: 169.15 }, { name: 'Ensuite single', rooms: 122, rent: 217.26 }, { name: 'Standard single', rooms: 34, rent: 185.05 }],
+    }),
+    /* ~220 undergraduate beds + ~50 postgraduate rooms (St John's site): 42 en-suite, ~30 twin rooms, mostly standard
+       singles. Brass Thill: self-catered postgraduate houses (2–3 houses est.). Per-building split est. */
+    prop({
+      id: 'sjc', layout: 'Rooms only', blockWord: 'House', name: 'St John’s College', campus: 'The Bailey', tags: [T('Catered', 'orange'), T('Historic building', 'grey'), T('Recognised college', 'blue')], units: 270, status: 'Active',
+      address: '3 South Bailey, Durham DH1 3RJ', zone: 'The Bailey', invNo: 'SJC-001', wardenPhone: '0191 334 3500',
+      blocks: [
+        { name: 'Haughton House', floors: 4, flats: 2, rooms: 60, roomType: 'Standard single', size: 10 },
+        { name: 'Cruddas', floors: 4, flats: 2, rooms: 60, roomType: 'Twin room', size: 16 },
+        { name: 'The Garth', floors: 3, flats: 2, rooms: 42, roomType: 'Ensuite single', size: 12 },
+        { name: 'Linton House', floors: 3, flats: 2, rooms: 40, roomType: 'Standard single', size: 10 },
+        { name: '2 South Bailey', floors: 3, flats: 2, rooms: 30, roomType: 'Standard single', size: 10 },
+        { name: '4 South Bailey', floors: 3, flats: 2, rooms: 29, roomType: 'Standard single', size: 10 },
+        { name: 'Brass Thill', floors: 2, flats: 3, rooms: 9, roomType: 'Townhouse room', size: 11 },
+      ],
+      roomTypes: [{ name: 'Standard single', rooms: 159, rent: 185.06 }, { name: 'Twin room', rooms: 60, rent: 169.15 }, { name: 'Ensuite single', rooms: 42, rent: 217.26 }, { name: 'Townhouse room', rooms: 9, rent: 171.27, weeks: 50 }],
+    }),
+    /* 470 living in (Durham college page): the Bailey site holds 110 in 40 singles + 35 twins (catered); Parsons Field
+       360 singles (self-catered), Brooks House the only en-suite block. Per-house split est. */
+    prop({
+      id: 'cuth', layout: 'Rooms only', blockWord: 'House', name: 'St Cuthbert’s Society', campus: 'The Bailey', tags: [T('Catered', 'orange'), T('Self-catered', 'green'), T('Parsons Field', 'blue')], units: 470, status: 'Active',
+      address: '12 South Bailey, Durham DH1 3EE', zone: 'The Bailey', invNo: 'CUTH-001', wardenPhone: '0191 334 3400',
+      blocks: [
+        { name: '12 South Bailey', floors: 3, flats: 2, rooms: 20, roomType: 'Standard single', size: 10 },
+        { name: 'House 8', floors: 4, flats: 2, rooms: 70, roomType: 'Twin room', size: 16 },
+        { name: 'House 13', floors: 3, flats: 2, rooms: 20, roomType: 'Standard single', size: 10 },
+        { name: 'Brooks House', floors: 4, flats: 4, rooms: 150, roomType: 'Ensuite single', size: 12 },
+        { name: 'Refounders House', floors: 3, flats: 4, rooms: 70, roomType: 'Standard single', size: 10 },
+        { name: 'Parsons Field Court', floors: 3, flats: 4, rooms: 70, roomType: 'Standard single', size: 10 },
+        { name: 'Fonteyn Court', floors: 3, flats: 4, rooms: 70, roomType: 'Standard single', size: 10 },
+      ],
+      roomTypes: [{ name: 'Standard single', rooms: 250, rent: 185.06 }, { name: 'Twin room', rooms: 70, rent: 169.15 }, { name: 'Ensuite single', rooms: 150, rent: 217.26 }],
+    }),
   ].map(fitFlats);
   /* Collingwood's 2026/27 contracts: new undergraduates 39 weeks, 26 Sep 2026 – 26 Jun 2027; a 34-week en-suite option. */
   const templates: Template[] = [
@@ -229,7 +317,7 @@ export const useInv = create<InvState>()(
       patchProp: (id, fn) => set((st) => ({ properties: st.properties.map((p) => (p.id === id ? { ...p, ...fn(p) } : p)) })),
       editUnit: (id, e) => set((st) => ({ unitEdits: { ...st.unitEdits, [id]: { ...st.unitEdits[id], ...e } } })),
     }),
-    { name: 'pms-inventory', storage: createJSONStorage(() => sessionStorage), version: 5, migrate: (st, v) => (v < 5 ? {} /* v5: real Durham seed (2026-11-27) replaces the dummy one */ : termlyToWeekly(renameFrom(4)(st, v))),
+    { name: 'pms-inventory', storage: createJSONStorage(() => sessionStorage), version: 6, migrate: (st, v) => (v < 6 ? {} /* v5: real Durham seed (2026-11-27); v6: The Bailey's five colleges (2026-11-29) */ : termlyToWeekly(renameFrom(4)(st, v))),
       /* A tab saved before flats were capped at 4 units gets its blocks re-split on load; edits are kept. */
       merge: (saved, cur) => { const m = { ...cur, ...(saved as Partial<InvState>) }; return { ...m, properties: m.properties.map(fitFlats) }; } },
   ),

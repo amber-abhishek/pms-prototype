@@ -144,7 +144,7 @@ function portal(): Portal {
   return {
     campuses: [
       { id: 'c-durham', name: 'Durham City', isDefault: true, ticked: true, resolved: 'Durham', match: 'Exact', override: null },
-      { id: 'c-queens', name: "Queen's Campus", ticked: false, resolved: null, match: null, override: null },
+      { id: 'c-bailey', name: 'The Bailey', ticked: false, resolved: null, match: null, override: null },
     ],
     showPbsa: false, defaultCampus: 'c-durham', senderName: 'Durham Accommodation', replyTo: 'accommodation@durham.ac.uk',
     ctaColour: '#68246D', siteTitle: 'Durham Residences · Off-campus housing', favicon: true,

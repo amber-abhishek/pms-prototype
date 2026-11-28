@@ -49,7 +49,7 @@ function Group({ title, sub, children }: { title: string; sub: string; children:
   return <Section title={title} sub={sub.replace(/\.$/, '')}>{children}</Section>;
 }
 // Nearest Partner region within 50 km of each campus, as GET amber-regions would return it.
-const NEAREST: Record<string, { region: string; km: number; exact?: boolean }> = { 'c-durham': { region: 'Durham', km: 0, exact: true }, 'c-queens': { region: 'Newcastle upon Tyne', km: 34 } };
+const NEAREST: Record<string, { region: string; km: number; exact?: boolean }> = { 'c-durham': { region: 'Durham', km: 0, exact: true }, 'c-bailey': { region: 'Durham', km: 0, exact: true } };
 
 function Behaviour() {
   const portal = useOc((s) => s.portal);

@@ -27,7 +27,7 @@ import { ShellV2 } from './ShellV2';
 
 /* Amber Connect shell (Figma 3882:39269, code: amber-connect NavigationMenu). One sidebar, 256px (68 folded with ⌘.),
    #FAFAFA with a right line: 56px logo header, 36px rows (8/12 padding, r8, 4px apart, 16px icons), the selected row
-   raised white with a hairline edge and blue label, a 68px profile footer. Hover moves the row 2px, it never tints it.
+   raised white with a hairline edge and blue label, a 59px profile footer. Hover moves the row 2px, it never tints it.
    PMS adds what Connect's flat list doesn't need: the open module's pages hang under it on a guide line. */
 export function Shell() {
   const { pathname, search } = useLocation();
@@ -43,7 +43,18 @@ export function Shell() {
     const stuck = !!th && m.scrollTop > 0 && th.getBoundingClientRect().top - m.getBoundingClientRect().top <= 56.5 + (parseFloat(m.style.getPropertyValue('--tb-h')) || 0);
     if (stuck !== m.hasAttribute('data-stuck')) m.toggleAttribute('data-stuck', stuck);
   };
-  useEffect(() => { const m = mainRef.current; if (m) { m.scrollTop = 0; m.removeAttribute('data-stuck'); } }, [pathname]);
+  /* A new page starts at the top. Opening a property (or the wizard) over the Properties list only changes the overlay, so
+     the list keeps its scroll (2026-11-29): /properties, /properties/new and /properties/:id count as one page. */
+  const pageOf = (p: string) => (/^\/properties(\/(?!units$|occupancy$|layouts$|custom-fields$|tags$|pricing$|imports$|structures$|rent-fees$)[^/]+)?$/.test(p) ? '/properties' : p);
+  /* Panels and modals that open over a list at their own path keep the list's scroll too (2026-11-29): a resident's
+     sheet (/residents/:id), a notice draft (/residents/notices/:id), a location (/org/campuses/:id). */
+  const pageOfAll = (p: string) =>
+    /^\/residents\/(?!maintenance|requests|notices)[^/]+$/.test(p) ? '/residents'
+    : /^\/residents\/notices\/[^/]+$/.test(p) ? '/residents/notices'
+    : /^\/org\/campuses\/[^/]+$/.test(p) ? '/org/campuses'
+    : pageOf(p);
+  const page = pageOfAll(pathname);
+  useEffect(() => { const m = mainRef.current; if (m) { m.scrollTop = 0; m.removeAttribute('data-stuck'); } }, [page]);
   const via = usePins((s) => s.via);
   const pins = usePins((s) => s.pins);
   const path = useNavPath(pathname);
@@ -106,14 +117,25 @@ function NavDivider() {
 }
 /* The open module's row (Inventory while you're in it): near-black text, icon and chevron, unraised (2026-11-12). */
 const OPEN = 'text-[#0A0A0A] [&>svg:first-child]:text-[#0A0A0A]';
+/* Words that fade while the sidebar folds (see Sidebar's `shut`). */
+const FADE = 'transition-opacity duration-150 ease-out group-data-[closing=true]/side:opacity-0';
 
 function Sidebar({ visible, active, collapsed: target, onToggle }: { visible: Module[]; active: Module; collapsed: boolean; onToggle: () => void }) {
   const counts = useNavCounts();
   /* Opening switches to the full layout at once and the width grows over it, so the labels sweep in. Closing plays that
      backwards: the full layout stays while the width shrinks over it, and the icon-only layout takes over at the end. */
   const [folded, setFolded] = useState(target);
+  /* `shut` drives the fades (2026-11-28): labels fade and an open module's pages fold their height on the same 200ms as
+     the width, so nothing jumps when the icon-only layout takes over. Opening paints one frame shut, then lets go, so
+     they fade and unfold in rather than popping. Icons, the toggle and the photo sit at x=32 in both layouts. */
+  const [shut, setShut] = useState(target);
   useLayoutEffect(() => {
-    if (!target) { setFolded(false); return; }
+    if (!target) {
+      setFolded(false);
+      let b = 0; const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => setShut(false)); });
+      return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); };
+    }
+    setShut(true);
     const t = window.setTimeout(() => setFolded(true), 200);
     return () => window.clearTimeout(t);
   }, [target]);
@@ -127,24 +149,24 @@ function Sidebar({ visible, active, collapsed: target, onToggle }: { visible: Mo
   const row = (m: Module) => <ModuleRow key={m.id} m={m} on={m.id === active.id} counts={counts} collapsed={collapsed} chevron />;
   return (
     <TooltipProvider delayDuration={300}>
-      <aside aria-label="Main" className={cx('shrink-0 h-full flex flex-col overflow-hidden bg-[#FAFAFA] border-r border-[#E5E5E5] transition-[width] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]', target ? 'w-[68px]' : 'w-64')}>
+      <aside aria-label="Main" data-closing={shut ? 'true' : undefined} className={cx('group/side shrink-0 h-full flex flex-col overflow-hidden bg-[#FAFAFA] border-r border-[#E5E5E5] transition-[width] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]', target ? 'w-16' : 'w-64')}>
         {/* Header (Figma 3884:39272): 56px, 16/12 sides, logo + org name + chevron, the collapse square on the right. */}
-        <div className={cx('h-14 shrink-0 flex items-center border-b border-[#E5E5E5]', collapsed ? 'justify-center px-3' : 'gap-2 pl-4 pr-3')}>
+        <div className="h-14 shrink-0 flex items-center gap-2 pl-4 pr-[18px] border-b border-[#E5E5E5]">
           {!collapsed && (
             /* One organisation on this account, so the name is a plain label: no switcher chevron (2026-11-13). */
-            <div className="flex items-center gap-2 min-w-0">
+            <div className={cx('flex items-center gap-2 min-w-0', FADE)}>
               <OrgLogo size={26} />
               <span className="text-sm leading-5 font-semibold text-[#0A0A0A] whitespace-nowrap overflow-hidden">Durham Residences</span>
             </div>
           )}
           <button type="button" aria-label={target ? 'Show sidebar' : 'Hide sidebar'} title="Toggle sidebar (⌘.)" onClick={onToggle}
-            className={cx('size-7 shrink-0 rounded-md border border-[#E5E5E5] bg-white text-[#404040] hover:bg-[#F5F5F5] flex items-center justify-center', !collapsed && 'ml-auto')}>
+            className={cx('size-7 shrink-0 rounded-md border border-[#E5E5E5] bg-white text-[#404040] hover:bg-[#F5F5F5] flex items-center justify-center ml-auto')}>
             <SidebarSimple size={16} strokeWidth={1.5} absoluteStrokeWidth className={cx('transition-transform duration-200', target && '-scale-x-100')} />
           </button>
         </div>
         {/* Grouped nav (Figma 3892:45822): 8/16 padding, 36px rows packed with no gap. Home and Reports, a divider, the
             modules (chevrons), another divider, then Organisation and Settings. Search lives in the page header. */}
-        <nav aria-label="Modules" className={cx('flex-1 min-h-0 shrink-0 overflow-y-auto overflow-x-hidden flex flex-col py-2', collapsed ? 'w-[68px] px-3' : 'w-64 px-4')}>
+        <nav aria-label="Modules" className={cx('flex-1 min-h-0 shrink-0 overflow-y-auto overflow-x-hidden flex flex-col py-2', collapsed ? 'w-16 px-3' : 'w-64 pl-[15px] pr-4')}>
           {top.map(row)}
           {top.length > 0 && mods.length > 0 && <NavDivider />}
           {mods.map(row)}
@@ -207,7 +229,8 @@ function ModuleRow({ m, on, counts, collapsed, chevron }: { m: Module; on: boole
       <I size={16} strokeWidth={1.5} absoluteStrokeWidth />
       {m.locked && <span className="absolute right-1 bottom-0.5 size-3.5 rounded-full bg-white border border-[#E5E5E5] flex items-center justify-center"><Lock size={8} className="text-[#737373]" /></span>}
     </>);
-    const cls = cx(ROW, 'relative h-9 shrink-0 justify-center px-2', on ? RAISED : IDLE);
+    /* While its flyout is open the icon holds its hover nudge, so moving onto the card doesn't slide it back (2026-11-28). */
+    const cls = cx(ROW, 'relative h-9 shrink-0 justify-center px-2', on ? RAISED : IDLE, !on && flyId === m.id && 'translate-x-0.5 scale-[1.02]');
     /* Clicking an icon goes to the module's first page and leaves the sidebar folded (2026-11-25: "clicking on the
        top level icon on the closed sidebar should not open the sidebar"); the hover flyout picks any other page. */
     const link = <NavLink to={m.home} aria-label={m.label} onClick={() => { usePins.getState().go(m.home, null); fly.hide(0); }} className={cls}>{glyph}</NavLink>;
@@ -251,9 +274,9 @@ function ModuleRow({ m, on, counts, collapsed, chevron }: { m: Module; on: boole
           className={cx('absolute inset-0 text-[#525252] opacity-0 transition-[opacity,transform] duration-150 group-hover/mod:opacity-100 group-focus-visible/mod:opacity-100', isOpen && 'rotate-90')} />
       </span>
     ) : <I size={16} strokeWidth={1.5} absoluteStrokeWidth className="shrink-0" />}
-    <span className="flex-1 truncate">{m.label}</span>
-    {n !== undefined && n > 0 && <span className="font-mono text-xs font-normal tabular-nums text-[#737373]">{n}</span>}
-    {m.locked && <Lock size={14} strokeWidth={1.5} absoluteStrokeWidth className="text-[#737373]" />}
+    <span className={cx('flex-1 truncate', FADE)}>{m.label}</span>
+    {n !== undefined && n > 0 && <span className={cx('font-mono text-xs font-normal tabular-nums text-[#737373]', FADE)}>{n}</span>}
+    {m.locked && <Lock size={14} strokeWidth={1.5} absoluteStrokeWidth className={cx('text-[#737373]', FADE)} />}
   </>);
   /* A single page (Overview, My tasks, Activity) is a link. A module with pages has no page of its own, so its row
      only opens or closes the list under it (2026-11-13): the page changes once you pick one of its pages. */
@@ -277,7 +300,10 @@ function ModuleRow({ m, on, counts, collapsed, chevron }: { m: Module; on: boole
 /** An open module's pages, on a guide line under its row (lined up with the module icon). */
 function ModulePages({ mod, counts }: { mod: Module; counts: NavCounts }) {
   return (
-    /* Figma "Sub · Inventory": 24px indent, 2px top / 6px bottom, 2px gap; the 1px #E5E5E5 rail sits 15px in, under the module icon. */
+    /* Folds its height (and fades) with the sidebar's width, so the rows below slide up instead of jumping (2026-11-28). */
+    <div className="shrink-0 grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)] group-data-[closing=true]/side:grid-rows-[0fr] group-data-[closing=true]/side:opacity-0">
+    <div className="min-h-0 overflow-hidden">
+    {/* Figma "Sub · Inventory": 24px indent, 2px top / 6px bottom, 2px gap; the 1px #E5E5E5 rail sits 15px in, under the module icon. */}
     <div className="relative pl-6 pt-0.5 pb-1.5 flex flex-col gap-0.5 before:absolute before:left-[15px] before:top-0.5 before:bottom-1.5 before:w-px before:bg-[#E5E5E5]">
       {mod.sections.map((s, i) => s.pinned ? <PinnedSection key={i} counts={counts} /> : (
         <Fragment key={i}>
@@ -291,6 +317,8 @@ function ModulePages({ mod, counts }: { mod: Module; counts: NavCounts }) {
           <div className="text-xs text-[#737373] mt-1">Listing site (LMS) lets you publish your properties on your own website.</div>
         </div>
       )}
+    </div>
+    </div>
     </div>
   );
 }
@@ -517,11 +545,11 @@ function UserMenu({ collapsed = false, rail }: { collapsed?: boolean; /** v2: ju
     <>
     <DropdownMenu modal={false}>
       {/* Profile (3884:39336): 59px so its line meets the page footer's; 16px sides, 10px gap, round photo. */}
-      <DropdownMenuTrigger aria-label="Account" className={rail ? 'size-9 shrink-0 rounded-full flex items-center justify-center outline-none transition-transform duration-200 hover:scale-[1.06] focus-visible:ring-2 focus-visible:ring-ring' : cx('h-[59px] shrink-0 border-t border-[#E5E5E5] flex items-center gap-2.5 px-4 outline-none transition-colors duration-150 hover:bg-black/[0.02] data-[state=open]:bg-[#F4F4F5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring text-left', collapsed ? 'w-[68px] justify-center px-0' : 'w-64')}>
+      <DropdownMenuTrigger aria-label="Account" className={rail ? 'size-9 shrink-0 rounded-full flex items-center justify-center outline-none transition-transform duration-200 hover:scale-[1.06] focus-visible:ring-2 focus-visible:ring-ring' : cx('h-[59px] shrink-0 border-t border-[#E5E5E5] flex items-center gap-2.5 px-4 outline-none transition-colors duration-150 hover:bg-black/[0.02] data-[state=open]:bg-[#F4F4F5] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring text-left', collapsed ? 'w-16 justify-center px-0' : 'w-64')}>
         <PersonPhoto name={me.name} size={32} />
         {!collapsed && !rail && <>
-          <span className="flex-1 min-w-0"><span className="block text-sm leading-5 font-medium text-[#0A0A0A] truncate">{me.name}</span><span className="block text-xs leading-4 font-light text-[#737373] truncate">{me.email}</span></span>
-          <ChevronsUpDown size={16} strokeWidth={1.5} absoluteStrokeWidth className="text-[#404040] shrink-0" />
+          <span className={cx('flex-1 min-w-0', FADE)}><span className="block text-sm leading-5 font-medium text-[#0A0A0A] truncate">{me.name}</span><span className="block text-xs leading-4 font-light text-[#737373] truncate">{me.email}</span></span>
+          <ChevronsUpDown size={16} strokeWidth={1.5} absoluteStrokeWidth className={cx('text-[#404040] shrink-0', FADE)} />
         </>}
       </DropdownMenuTrigger>
       {/* Connect profile menu (Amber Connect 2.0, 3095:20192): 240px, r10, #E5E5E5 edge, two soft drops. A #F5F5F5 band

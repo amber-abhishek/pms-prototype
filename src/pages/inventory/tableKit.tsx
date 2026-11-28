@@ -48,16 +48,24 @@ const CAP = 'px-3 pt-1 pb-1 text-[11px] font-medium text-gray-400';
  *  Dragging a shown row moves its column. `options` is every column that can be shown, `value` the shown ones in order. */
 export function ColumnsMenu({ options, value, onChange }: { options: { id: string; label: string; group?: string }[]; value: string[]; onChange: (v: string[]) => void }) {
   /* Same picker as every other table (components/columns.tsx, 2026-11-27): one list, a handle to drag (or ↑ ↓ on it),
-     the name, and an eye to show or hide. Shown columns come first in their order; hidden ones follow, greyed. */
+     the name, and an eye to show or hide. Shown columns come first in their order; hidden ones follow, greyed
+     (re-sorted only when the menu opens). */
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const shown = value.filter((id) => options.some((o) => o.id === id));
   const hidden = options.filter((o) => !shown.includes(o.id));
-  const list = [...shown.map((id) => options.find((o) => o.id === id)!), ...hidden];
+  const live = [...shown, ...hidden.map((o) => o.id)];
+  /* While the menu is open its rows hold still (2026-11-28): hiding or showing a column only greys or un-greys its row.
+     The re-sort (shown first, hidden after) happens the next time the menu opens. */
+  const [frozen, setFrozen] = useState<string[] | null>(null);
+  const order = frozen ? [...frozen.filter((id) => options.some((o) => o.id === id)), ...live.filter((id) => !frozen.includes(id))] : live;
+  const list = order.map((id) => options.find((o) => o.id === id)!);
   const move = (from: string, to: number) => {
     const next = shown.filter((k) => k !== from);
     next.splice(Math.max(0, Math.min(to, next.length)), 0, from);
     onChange(next);
+    /* A drag reorders the shown rows in their own slots; hidden rows stay where they are. */
+    if (frozen) { const q = [...next]; setFrozen(order.map((id) => (shown.includes(id) ? q.shift()! : id))); }
   };
   const onKey = (e: KeyboardEvent, k: string) => {
     const i = shown.indexOf(k);
@@ -66,7 +74,7 @@ export function ColumnsMenu({ options, value, onChange }: { options: { id: strin
   };
   const changed = shown.length !== options.length;
   return (
-    <Popover>
+    <Popover onOpenChange={(o) => setFrozen(o ? live : null)}>
       <PopoverTrigger asChild>
         <button type="button" className={TOOL}><ColumnsIcon size={16} strokeWidth={1.75} />Columns</button>
       </PopoverTrigger>

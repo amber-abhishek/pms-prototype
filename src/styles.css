@@ -6,6 +6,19 @@
 @tailwind components;
 @tailwind utilities;
 
+/* No rubber-band bounce (2026-11-29): a fast scroll used to overshoot the end of a scroller and spring back, dragging
+   sticky table headers with it. Only real scrollers get it: on every element it also caught overflow:hidden cells
+   (truncate), and a wheel that started over one stopped there instead of reaching the table (scroll "stuck"). */
+html, body, main, [data-scroller], .overflow-auto, .overflow-y-auto, .overflow-scroll, .overflow-y-scroll { overscroll-behavior: none; }
+/* No scroll anchoring on the dashboard's scrollers (2026-11-29): opening a sheet nudged the list 16px as the browser
+   re-anchored on the newly selected row. A list stays exactly where it was. */
+main, [data-scroller], .overflow-auto, .overflow-y-auto, .overflow-scroll, .overflow-y-scroll { overflow-anchor: none; }
+
+/* Tables and trees don't select text (2026-11-29): a double-click or shift-click on a row (multi-select) used to paint the
+   row's words with the selection highlight. Inputs inside them stay selectable. */
+table, [role="tree"], [role="treegrid"], [role="grid"] { -webkit-user-select: none; user-select: none; }
+table :is(input, textarea, [contenteditable="true"]), [role="tree"] :is(input, textarea), [role="grid"] :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+
 @layer base {
   /* shadcn/ui tokens (packages/ui/src/styles/tokens.css names), with the A8 prototype's values. */
   :root {

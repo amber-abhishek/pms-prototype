@@ -1,14 +1,14 @@
 /* Units v2 (2026-11-26, Figma 4319:18110): a tree table — property › block › floor › flat — with each level's unit count
    and how much of it is let, and the picked level open in a panel beside the table (not over it): its hero, facts and
    Units / Details / Activity. Units lists the level's units under the level below, each with "Open <level>". */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Checkbox } from '../../components/shadcn/checkbox';
 import { ArrowRight, Bed, BuildingOffice, Buildings, House, CurrencyGbp, MapPin, Tag, TextT, Hash, CalendarBlank, Users, CaretDown, CaretRight, CheckCircle, Door, DotsThree, Stack, ToggleLeft, X, type Icon, Info } from '../../components/icons';
 import { Avatar, Button, Confirm, Dropdown, Input, PageHeader, Pill, PIN, type Tone, SearchInput, SelectFilter, SheetHero, SheetNavButtons, SheetRow, SheetSection, cx, type Fact, type SheetNav } from '../../components/ui';
 import { allUnits, flatsOf, money, useInv, type Flat, type Property, type Unit, type UStatus } from '../../data/inventory';
 import { ROOM_TYPES, blockWord } from '../../data/inventory';
-import { EditLink, FieldErr, LineTabs, PanelModal, Menu, MultiPicker, PropStatus, ruleMatch, type RuleField } from './common';
+import { EditLink, FieldErr, LineTabs, PanelModal, Menu, MultiPicker, Pounds, PropStatus, ruleMatch, type RuleField } from './common';
 import { FilterChips, FilterGroupButton } from './viewFilter';
 import { COMPARE_MAX, CompareTable, DetailsCard, LevelFields, MultiLevelFields, New, Old, Spread, layoutOf, withUndo } from './LevelSheet';
 import { ColumnsMenu } from './tableKit';
@@ -45,6 +45,38 @@ export function UnitsV2({ props }: { props: Property[] }) {
   const gb = null as string | null;
   const [folded, setFolded] = useState<string[]>([]);
   const [open, setOpen] = useState<Record<string, boolean>>(() => ({ [`P:${props[0]?.id}`]: true }));
+  /* Nodes whose rows are mid-animation (see `motion` below): cleared once the animation has run. */
+  const [opening, setOpening] = useState<Record<string, true>>({});
+  const [closing, setClosing] = useState<Record<string, true>>({});
+  const flag = (set: typeof setOpening, key: string, ms: number) => {
+    set((c) => ({ ...c, [key]: true }));
+    window.setTimeout(() => set((c) => { const m = { ...c }; delete m[key]; return m; }), ms);
+  };
+  /* Rows below a toggled node glide to their new place (FLIP) instead of jumping: each row's last top is kept, and after
+     an expand or collapse a row that moved starts at its old spot and eases to the new one. Only right after a toggle,
+     so search and filters still redraw at once. */
+  const toggledAt = useRef(0);
+  const tbodyRef = useRef<HTMLTableSectionElement>(null);
+  const tops = useRef(new Map<string, number>());
+  /* Expand all / Collapse all in a row's ⋯ menu (2026-11-29): the same motion as the chevron, flagged on every node in
+     the subtree that changes, so nested levels fade in or out together. */
+  const setAll = (n: Node, v: boolean) => {
+    const keys: string[] = [];
+    const go = (x: Node) => { if (x.children.length && !!open[x.key] !== v) keys.push(x.key); x.children.forEach(go); };
+    go(n);
+    if (!keys.length) return;
+    const set = v ? setOpening : setClosing;
+    set((c) => ({ ...c, ...Object.fromEntries(keys.map((k) => [k, true as const])) }));
+    window.setTimeout(() => set((c) => { const m = { ...c }; keys.forEach((k) => delete m[k]); return m; }), v ? 500 : 130);
+    toggledAt.current = performance.now();
+    setOpen((o) => { const m = { ...o }; const all = (x: Node) => { m[x.key] = v; x.children.forEach(all); }; all(n); return m; });
+  };
+  const toggleNode = (key: string) => {
+    const was = !!open[key];
+    flag(was ? setClosing : setOpening, key, was ? 130 : 500);
+    toggledAt.current = performance.now();
+    setOpen((o) => ({ ...o, [key]: !was }));
+  };
   const [sel, setSel] = useState<string | null>(null);
   /* ⌘/Ctrl-click or ⇧-click adds rows of the same level to the picked one (2026-11-27), to edit their fields together. */
   const [multi, setMulti] = useState<string[]>([]);
@@ -128,20 +160,43 @@ export function UnitsV2({ props }: { props: Property[] }) {
   const ql = q.trim().toLowerCase();
   const hit = (n: Node): boolean => !ql || n.name.toLowerCase().includes(ql) || n.children.some(hit);
   const rows: Node[] = [];
-  const walk = (n: Node) => { if (!hit(n)) return; rows.push(n); if ((ql ? n.children.some(hit) : open[n.key]) ) n.children.forEach(walk); };
+  /* Expand / collapse motion (2026-11-29): rows under a node just opened fade and drop in, staggered; rows under a node just
+     closed stay ~150ms fading up, then go. `motion` holds each animating row's direction and its stagger index. */
+  const motion = new Map<string, { dir: 'in' | 'out'; i: number }>();
+  const walk = (n: Node, anim?: 'in' | 'out') => {
+    if (!hit(n)) return; rows.push(n);
+    if (anim) motion.set(n.key, { dir: anim, i: [...motion.values()].filter((m) => m.dir === anim).length });
+    const isOpen = ql ? n.children.some(hit) : !!open[n.key];
+    const isClosing = !ql && !isOpen && !!closing[n.key];
+    const kids = anim ?? (isClosing ? 'out' : isOpen && opening[n.key] ? 'in' : undefined);
+    if (isOpen || isClosing) n.children.forEach((c) => walk(c, kids));
+  };
   const groupOf = (n: Node) => gb === 'campus' ? n.p.campus : gb === 'layout' ? layoutOf(n.p) : letBand(pct(n.units));
   const sections: { label: string | null; items: Node[]; props: number }[] = [];
-  if (!gb) { tree.forEach(walk); sections.push({ label: null, items: rows.slice(), props: tree.length }); }
+  if (!gb) { tree.forEach((n) => walk(n)); sections.push({ label: null, items: rows.slice(), props: tree.length }); }
   else {
     const keys = [...new Set(tree.map(groupOf))].sort((a, b) => (gb === 'let' ? LET_ORDER.indexOf(a) - LET_ORDER.indexOf(b) : a.localeCompare(b)));
     for (const k of keys) {
       const ps = tree.filter((n) => groupOf(n) === k && hit(n));
       if (!ps.length) continue;
       const start = rows.length;
-      if (!folded.includes(k)) ps.forEach(walk);
+      if (!folded.includes(k)) ps.forEach((n) => walk(n));
       sections.push({ label: k, items: rows.slice(start), props: ps.length });
     }
   }
+  const rowKeys = rows.map((n) => n.key).join('|');
+  useLayoutEffect(() => {
+    const body = tbodyRef.current; if (!body) return;
+    const glide = performance.now() - toggledAt.current < 700 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const next = new Map<string, number>();
+    body.querySelectorAll<HTMLTableRowElement>('tr[data-k]').forEach((tr) => {
+      const k = tr.dataset.k!; const top = tr.offsetTop; next.set(k, top);
+      const was = tops.current.get(k);
+      if (!glide || was == null || was === top || tr.getAnimations().length) return;
+      tr.animate([{ transform: `translateY(${was - top}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    });
+    tops.current = next;
+  }, [rowKeys]);
 
   /* Row ⋯ offers Expand all only while something under it is shut, Collapse all only while something is open. */
   const folds = (n: Node) => { const ks: string[] = []; const go = (x: Node) => { if (x.children.length) { ks.push(x.key); x.children.forEach(go); } }; go(n);
@@ -179,7 +234,12 @@ export function UnitsV2({ props }: { props: Property[] }) {
     setMulti([]);
     anchor.current = n.key;
     pick(n.key);
-    if (n.children.length) setOpen((o) => ({ ...o, [n.key]: true }));
+    /* Expands with the same motion as the chevron (2026-11-29): rows fade in, rows below glide down. */
+    if (n.children.length && !open[n.key]) {
+      flag(setOpening, n.key, 500);
+      toggledAt.current = performance.now();
+      setOpen((o) => ({ ...o, [n.key]: true }));
+    }
   };
   /* Add to / Remove from selection in the row's ⋯ menu (2026-11-27): only rows of the open level, so a block never
      looks addable beside a flat. */
@@ -241,7 +301,10 @@ export function UnitsV2({ props }: { props: Property[] }) {
   const ease = narrow ? 'duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]' : 'duration-200 ease-in';
 
   /* With the panel open the table keeps Name, Units and Occupancy (2026-11-26); on its own, the picked columns. */
-  const shown = cur ? cols.filter((k) => PANEL_COLS.includes(k)) : cols;
+  /* Keyed on `narrow`, not `cur`, so the columns rearrange on the frame the panel starts sliding, not a beat before it
+     (an instant switch on click left an empty gap while the panel mounted, 2026-11-29). */
+  const slim = !!cur && narrow;
+  const shown = slim ? cols.filter((k) => PANEL_COLS.includes(k)) : cols;
 
   return (
     <>
@@ -274,18 +337,18 @@ export function UnitsV2({ props }: { props: Property[] }) {
             </div>
             {/* Scrolled sideways, the pinned Name column gets V3's edge line and shadow (2026-11-27). */}
             <div className="flex-1 min-h-0 overflow-auto" onScroll={(e) => e.currentTarget.toggleAttribute('data-sx', e.currentTarget.scrollLeft > 0)}>
-              <table className="w-full text-sm table-fixed border-separate border-spacing-0" style={cur ? undefined : { minWidth: NAME_W + MORE_W + shown.reduce((n, id) => n + COLS.find((c) => c.id === id)!.w, 0) }}>
+              <table className="w-full text-sm table-fixed border-separate border-spacing-0" style={slim ? undefined : { minWidth: NAME_W + MORE_W + shown.reduce((n, id) => n + COLS.find((c) => c.id === id)!.w, 0) }}>
                 {/* With the panel open the table keeps Name, Units and Let; on its own it shows the rest too (2026-11-26). */}
                 <thead className="sticky top-0 z-[2] [&_th]:sticky [&_th]:top-0 [&_th]:z-[2]"><tr className="text-left">
                   {/* Name is 300px (2026-11-27, was 420) on a wide table so Location sits near it; the ⋯ column takes the slack (2026-11-26). */}
-                  <th className="pl-6 !left-0 !z-[3] pin-edge" style={cur ? { minWidth: 280 } : { width: NAME_W }}>Name</th>
-                  {shown.map((id) => { const c = COLS.find((x) => x.id === id)!; return <th key={id} style={{ width: cur && c.panelW ? c.panelW : c.w }} className="px-3 whitespace-nowrap">{c.label}</th>; })}
-                  <th style={cur ? { width: 64 } : { minWidth: 64 }} className="pr-6" />
+                  <th className="pl-6 !left-0 !z-[3] pin-edge" style={slim ? { minWidth: 280 } : { width: NAME_W }}>Name</th>
+                  {shown.map((id) => { const c = COLS.find((x) => x.id === id)!; return <th key={id} style={{ width: slim && c.panelW ? c.panelW : c.w }} className="px-3 whitespace-nowrap">{c.label}</th>; })}
+                  <th style={slim ? { width: 64 } : { minWidth: 64 }} className="pr-6" />
                 </tr></thead>
-                <tbody>
+                <tbody ref={tbodyRef}>
                   {sections.map((sec) => [
                     sec.label != null && (
-                      <tr key={`g:${sec.label}`} className="h-12 bg-[#FAFAFA] [&>td]:border-b [&>td]:border-[#E5E5E5]">
+                      <tr key={`g:${sec.label}`} data-k={`g:${sec.label}`} className="h-12 bg-[#FAFAFA] [&>td]:border-b [&>td]:border-[#E5E5E5]">
                         <td colSpan={shown.length + 2} className="pl-6 pr-6">
                           <div className="sticky left-6 w-max flex items-center gap-2">
                             <button type="button" aria-expanded={!folded.includes(sec.label)} aria-label={folded.includes(sec.label) ? `Show ${sec.label}` : `Hide ${sec.label}`}
@@ -301,8 +364,8 @@ export function UnitsV2({ props }: { props: Property[] }) {
                     ),
                     ...sec.items.map((n) => <TreeRow key={n.key} n={n} cols={shown} open={ql ? n.children.some(hit) : !!open[n.key]} on={picked.includes(n.key)}
                     selItem={selItem(n)}
-                    onToggle={() => setOpen((o) => ({ ...o, [n.key]: !o[n.key] }))} onPick={(e) => clickRow(n, e)}
-                    folds={folds(n)} onAll={(v) => setOpen((o) => { const m = { ...o }; const go = (x: Node) => { m[x.key] = v; x.children.forEach(go); }; go(n); return m; })} />)]).flat()}
+                    onToggle={() => toggleNode(n.key)} onPick={(e) => clickRow(n, e)} motion={motion.get(n.key)}
+                    folds={folds(n)} onAll={(v) => setAll(n, v)} />)]).flat()}
                 </tbody>
               </table>
               {!tree.some(hit) && <div className="px-6 py-10 text-sm text-[#737373]">{ql ? <>Nothing matches “{q}”.</> : 'No properties match these filters.'}</div>}
@@ -371,7 +434,8 @@ function extraCells(us: Unit[]): ReactNode[] {
 
 /* A tree row: 48px; the name indented 24px a level with its caret, the count of what's in it in grey; Units; a Let bar
    (green 90%+, orange 80%+, red below) with the percentage; ⋯. The picked row is blue with a 2px bar on its left. */
-function TreeRow({ n, cols, open, on, folds, selItem, onToggle, onPick, onAll }: { n: Node; cols: string[]; open: boolean; on: boolean; folds: { expand: boolean; collapse: boolean };
+function TreeRow({ n, cols, open, on, folds, selItem, onToggle, onPick, onAll, motion }: { n: Node; cols: string[]; open: boolean; on: boolean; folds: { expand: boolean; collapse: boolean };
+  /** Mid expand / collapse: fade and slide in (staggered by i) or out. */ motion?: { dir: 'in' | 'out'; i: number };
   /** The ⋯ menu's Add to / Remove from selection, when this row is at the open level. */
   selItem?: { label: string; onClick: () => void }; onToggle: () => void; onPick: (e?: React.MouseEvent) => void; onAll: (v: boolean) => void }) {
   const let_ = pct(n.units);
@@ -379,7 +443,10 @@ function TreeRow({ n, cols, open, on, folds, selItem, onToggle, onPick, onAll }:
   const KindIcon = n.kind === 'P' ? Buildings : n.kind === 'B' ? BuildingOffice : n.kind === 'F' ? Stack : n.name.startsWith('House') ? House : Door;
   const photo = n.kind === 'P' ? photoOf(n.p.id) : undefined;
   return (
-    <tr onClick={(e) => onPick(e)} onContextMenu={(e) => { if (e.ctrlKey) { e.preventDefault(); onPick(e); } }} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }} aria-selected={on} className={cx(photo ? 'h-16' : 'h-12', 'group/tr cursor-pointer [&>td]:border-b [&>td]:border-[#F0F0F0] [&>td]:align-middle', '[&>td:first-child]:bg-inherit', on ? 'bg-[#F5F9FF] shadow-[inset_2px_0_0_#2563EB]' : 'bg-white hover:bg-[#FAFAFA]')}>
+    <tr onClick={(e) => onPick(e)} onContextMenu={(e) => { if (e.ctrlKey) { e.preventDefault(); onPick(e); } }} onMouseDown={(e) => { if (e.shiftKey) e.preventDefault(); }} aria-selected={on} data-k={n.key} style={motion?.dir === 'in' ? { animationDelay: `${40 + Math.min(motion.i, 8) * 18}ms` } : undefined}
+      className={cx(motion?.dir === 'in' && 'animate-in fade-in slide-in-from-top-1 duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] fill-mode-both motion-reduce:animate-none',
+        motion?.dir === 'out' && 'pointer-events-none animate-out fade-out slide-out-to-top-1 duration-[120ms] ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards motion-reduce:animate-none',
+        photo ? 'h-16' : 'h-12', 'group/tr cursor-pointer [&>td]:border-b [&>td]:border-[#F0F0F0] [&>td]:align-middle', '[&>td:first-child]:bg-inherit', on ? 'bg-[#F5F9FF] shadow-[inset_2px_0_0_#2563EB]' : 'bg-white hover:bg-[#FAFAFA]')}>
       {/* Hierarchy (2026-11-26): indent, a kind icon, and weight stepping down a level (property medium ink, block ink,
          floor and flat grey); no guide lines. */}
       <td className={cx('pl-6 pr-3 sticky left-0 z-[1] pin-edge', on && 'pin-on shadow-[inset_2px_0_0_#2563EB]')}>
@@ -387,7 +454,7 @@ function TreeRow({ n, cols, open, on, folds, selItem, onToggle, onPick, onAll }:
           {n.children.length ? (
             <button type="button" aria-label={open ? `Collapse ${n.name}` : `Expand ${n.name}`} aria-expanded={open} onClick={(e) => { e.stopPropagation(); onToggle(); }}
               className="size-6 -ml-1 shrink-0 rounded-md flex items-center justify-center text-[#737373] hover:bg-[#EBEBEB] hover:text-ink">
-              {open ? <CaretDown size={14} /> : <CaretRight size={14} />}
+              <CaretRight size={14} className={cx('transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none', open && 'rotate-90')} />
             </button>
           ) : <span aria-hidden className="w-5 shrink-0" />}
           {/* A property with a cover photo (2026-11-26) is a 64px row: a 40px photo, the name over what's in it (and its
@@ -642,12 +709,6 @@ function RoomTypeConfirm({ changes, onClose, onConfirm }: { changes: RtChange[] 
   );
 }
 
-/** An amount with its pence smaller (12px) and grey (2026-11-27), so the pounds read first: "£217" ink, ".26" muted. Whole amounts show
- *  ".00" so the column lines up. */
-function Pounds({ n }: { n: number }) {
-  const [whole, pence] = money(n, true).split('.');
-  return <span>{whole}<span className="text-xs text-[#A3A3A3]">.{pence}</span></span>;
-}
 
 /** The Details review (2026-11-27): each record that changes, its name and room type old → new; a room type change also
  *  says how many units take it, their rent now → after, and how many units lose a type or rent of their own. */
@@ -723,6 +784,19 @@ function LevelPanel({ n, nav, onClose, onPick, onUnit }: { n: Node; nav?: SheetN
   const tabs = { units: 'Units', details: 'Details', activity: 'Activity' } as const;
   /* Units under the level below, each group with Open <level>; a flat's units are one list. */
   const groups: { key?: string; name: string; units: Unit[] }[] = n.children.length ? n.children.map((c) => ({ key: c.key, name: c.name, units: c.units })).filter((g) => g.units.length) : [{ name: '', units: n.units }];
+  /* Rendered in stages (2026-11-29): a property's 400–550 unit rows took ~1s to mount, so the panel arrived late after
+     the table had already changed. The first 30 rows (a screenful) come at once; the rest follow 80 a frame once the
+     panel has slid in. A group shows when its first unit is within the limit. */
+  const [limit, setLimit] = useState(30);
+  const total = n.units.length;
+  useEffect(() => { setLimit(30); }, [n.key]);
+  useEffect(() => {
+    if (limit >= total) return;
+    const t = window.setTimeout(() => setLimit((l) => l + 80), limit === 30 ? 450 : 16);
+    return () => window.clearTimeout(t);
+  }, [limit, total]);
+  let budget = limit;
+  const staged = groups.map((g) => { const room = Math.max(0, budget); budget -= g.units.length; return { ...g, all: g.units, show: room > 0, units: g.units.slice(0, room) }; });
   const levelKind = n.kind === 'B' ? 'Block' : n.kind === 'F' ? 'Floor' : n.kind === 'L' ? 'Flat' : null;
   const levelId = n.kind === 'B' ? `${n.p.id}|${n.bi}` : n.kind === 'F' ? `${n.p.id}|${n.bi}|${n.floor}` : n.flat?.id ?? '';
   return (
@@ -750,26 +824,27 @@ function LevelPanel({ n, nav, onClose, onPick, onUnit }: { n: Node; nav?: SheetN
              can be ticked together. The column header and group rows stick while scrolling. */
           <div className="pt-4">
             {n.units.length ? (
-              <section className="border-t border-[#EBEBEB]">
+              <section className="border-t border-[#EBEBEB] select-none">
                 <div className="sticky top-0 z-[2] h-9 px-5 flex items-center gap-4 bg-white border-b border-[#EBEBEB] font-mono text-[11px] uppercase tracking-wide text-[#737373]">
                   <span className="w-4 shrink-0 flex"><Checkbox aria-label="Select all units" className="size-4 rounded-[4px] [&_svg]:size-3" checked={tri(n.units.map((u) => u.id))} onCheckedChange={() => toggleIds(n.units.map((u) => u.id))} /></span>
                   <span aria-hidden className="w-12 shrink-0">Unit</span><span aria-hidden className="flex-1 min-w-0">Room type</span><span aria-hidden className="w-[104px] shrink-0">Rent</span><span aria-hidden className="w-20 shrink-0">Status</span><span className="w-3.5 shrink-0" />
                 </div>
-                {groups.map((g, gi) => {
+                {staged.map((g, gi) => {
                   const id = g.key ?? 'all'; const isShut = shut.includes(id);
+                  if (!g.show) return null;
                   return (
                     <div key={id}>
                       {/* The line above a later group is a 1px shadow, not a border (2026-11-26): stuck under the column header it lands on
                           the header's own bottom line instead of doubling it. */}
                       {g.name && (
                         <div className={cx('sticky top-9 z-[1] h-10 px-5 flex items-center gap-2 bg-[#FAFAFA] text-sm', gi > 0 && 'shadow-[0_-1px_0_#EBEBEB]', !isShut && 'border-b border-[#F0F0F0]')}>
-                          <span className="w-4 shrink-0 flex"><Checkbox aria-label={`Select all in ${g.name}`} className="size-4 rounded-[4px] [&_svg]:size-3" checked={tri(g.units.map((u) => u.id))} onCheckedChange={() => toggleIds(g.units.map((u) => u.id))} /></span>
+                          <span className="w-4 shrink-0 flex"><Checkbox aria-label={`Select all in ${g.name}`} className="size-4 rounded-[4px] [&_svg]:size-3" checked={tri(g.all.map((u) => u.id))} onCheckedChange={() => toggleIds(g.all.map((u) => u.id))} /></span>
                           <button type="button" aria-expanded={!isShut} onClick={() => setShut((v) => (isShut ? v.filter((x) => x !== id) : [...v, id]))}
                             className="-ml-0.5 min-w-0 flex items-center gap-1.5 rounded-md pl-1 pr-1.5 h-7 hover:bg-[#EBEBEB]">
                             {isShut ? <CaretRight size={14} className="shrink-0 text-[#737373]" /> : <CaretDown size={14} className="shrink-0 text-[#737373]" />}
                             <span className="truncate font-medium text-ink">{g.name}</span>
                           </button>
-                          <span className="flex-1 text-[#737373] tabular-nums">{plural(g.units.length, 'unit')}</span>
+                          <span className="flex-1 text-[#737373] tabular-nums">{plural(g.all.length, 'unit')}</span>
                           {g.key && <button type="button" onClick={() => onPick(g.key!)} className="shrink-0 text-primary font-medium hover:underline underline-offset-2">Open {kidName.toLowerCase()}</button>}
                         </div>
                       )}

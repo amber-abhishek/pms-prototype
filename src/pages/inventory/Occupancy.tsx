@@ -21,7 +21,7 @@ type Room = { code: string; st: St; who?: string; floor: string };
 type Hall = { id: string; name: string; campus: string; beds: number; inRes: number; arriving: number; vacant: number; blocked: number; blocks: string[] };
 
 /* Bed counts come from data/occupancy (HALL_OCC), the same rows Reports › Occupancy reads; this page adds its names and blocks. */
-/* campus is the seed campus id (c1 Durham City, c2 Queen's Campus): the Location filter narrows by it. */
+/* campus is the seed campus id (c1 Durham City, c2 The Bailey): the Location filter narrows by it. */
 /* A hall's cover photo (2026-11-26): its property's own where it has one; St Mary's and Van Mildert aren't in Properties,
    so they borrow a stock one (dummy data). */
 const STOCK = Object.values(PHOTO);
@@ -33,10 +33,14 @@ const HALL_EXTRA: Record<string, { name: string; campus: string; blocks: string[
   jb: { name: 'Josephine Butler', campus: 'c1', blocks: ['Block A', 'Block B'] },
   vm: { name: 'Van Mildert', campus: 'c1', blocks: ['Block A', 'Block B', 'Block C'] },
 };
-/* Queen's Campus halls: not in HALL_OCC (Reports covers Durham City only), so their counts live here. Dummy data. */
+/* The Bailey's colleges (2026-11-29): not in HALL_OCC (Reports covers the Hill), so their counts live here. Beds are the
+   real totals from the inventory seed; the occupancy split is dummy data. */
 const QC_HALLS: Hall[] = [
-  { id: 'ste', name: 'Stephenson College', campus: 'c2', beds: 610, inRes: 402, arriving: 148, vacant: 51, blocked: 9, blocks: ['Block A', 'Block B', 'Block C'] },
-  { id: 'js', name: 'John Snow College', campus: 'c2', beds: 455, inRes: 431, arriving: 18, vacant: 4, blocked: 2, blocks: ['North', 'South'] },
+  { id: 'univ', name: 'University College', campus: 'c2', beds: 500, inRes: 412, arriving: 61, vacant: 21, blocked: 6, blocks: ['The Keep', 'Bailey Court', 'Moatside', 'Owengate', 'New Kepier Court'] },
+  { id: 'hat', name: 'Hatfield College', campus: 'c2', beds: 409, inRes: 351, arriving: 38, vacant: 16, blocked: 4, blocks: ['Melville Building', 'Jevons', 'Pace', 'Bailey House', 'Palmers Garth'] },
+  { id: 'chad', name: 'St Chad’s College', campus: 'c2', beds: 244, inRes: 214, arriving: 22, vacant: 6, blocked: 2, blocks: ['Main College', 'Lightfoot House', 'Trinity Hall'] },
+  { id: 'sjc', name: 'St John’s College', campus: 'c2', beds: 270, inRes: 231, arriving: 27, vacant: 9, blocked: 3, blocks: ['Haughton House', 'Cruddas', 'The Garth'] },
+  { id: 'cuth', name: 'St Cuthbert’s Society', campus: 'c2', beds: 470, inRes: 389, arriving: 52, vacant: 24, blocked: 5, blocks: ['House 8', 'Brooks House', 'Parsons Field Court', 'Fonteyn Court'] },
 ];
 const HALLS: Hall[] = [...['ust', 'col', 'stm', 'jb', 'vm'].map((id) => {
   const o = HALL_OCC.find((x) => x.id === id)!;

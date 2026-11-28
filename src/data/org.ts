@@ -74,7 +74,8 @@ const EDGE_MEMBERS: Member[] = [
 
 const CAMPUSES: Campus[] = [
   { id: 'c1', name: 'Durham City', status: 'Active', address: 'Stockton Road, Durham DH1 3LE, UK', city: 'Durham', region: 'England', postcode: 'DH1 3LE', country: 'United Kingdom', amberRegion: 'North East England' },
-  { id: 'c2', name: "Queen's Campus", status: 'Active', address: 'University Boulevard, Stockton-on-Tees TS17 6BH, UK', city: 'Stockton-on-Tees', region: 'England', postcode: 'TS17 6BH', country: 'United Kingdom', amberRegion: 'North East England' },
+  /* The Bailey (2026-11-29): Durham's peninsula colleges, the second real location (Queen's Campus, Stockton, closed in 2018). */
+  { id: 'c2', name: 'The Bailey', status: 'Active', address: 'Palace Green, Durham DH1 3RW, UK', city: 'Durham', region: 'England', postcode: 'DH1 3RW', country: 'United Kingdom', amberRegion: 'North East England' },
 ];
 
 const TEAMS: Team[] = [
@@ -88,7 +89,7 @@ const AUDIT: AuditEntry[] = [
   { id: 'a1', who: 'Arjun Mehta', what: 'changed Dave Hughes’s properties to Ustinov, Collingwood', when: 'Today, 09:40', area: 'Members' },
   { id: 'a2', who: 'Arjun Mehta', what: 'invited Aisha Khan as Front desk at Ustinov', when: '28 Aug 2025', area: 'Members' },
   { id: 'a3', who: 'Arjun Mehta', what: 'gave Read only “Properties: View”', when: '14 Aug 2025', area: 'Roles' },
-  { id: 'a4', who: 'Arjun Mehta', what: 'added the location Queen’s Campus', when: '2 Aug 2025', area: 'Locations' },
+  { id: 'a4', who: 'Arjun Mehta', what: 'added the location The Bailey', when: '2 Aug 2025', area: 'Locations' },
   { id: 'a5', who: 'Arjun Mehta', what: 'invited James Reed as Finance in all properties', when: '9 Jan 2025', area: 'Members' },
 ];
 
@@ -118,7 +119,7 @@ export const useOrg = create<OrgState>()(
       restore: (snap) => set(snap),
       audit_: (what, area) => set((st) => ({ audit: [{ id: `a${Date.now()}${Math.random().toString(36).slice(2, 5)}`, who: 'Arjun Mehta', what, when: 'Just now', area }, ...st.audit] })),
     }),
-    { name: 'pms-org', storage: createJSONStorage(() => sessionStorage), version: 2, migrate: renameFrom(2) as never },
+    { name: 'pms-org', storage: createJSONStorage(() => sessionStorage), version: 3, migrate: renameFrom(3) as never /* v3: Queen's Campus became The Bailey (2026-11-29) */ },
   ),
 );
 

@@ -7,7 +7,7 @@ import { Dialog, DialogBody, DialogCloseButton, DialogContent, DialogDescription
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/shadcn/dropdown-menu';
 import { Tabs, TabsList, TabsTrigger } from '../../components/shadcn/tabs';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/shadcn/popover';
-import { invId, useInv, type PStatus, type Tag, type UStatus } from '../../data/inventory';
+import { invId, money, useInv, type PStatus, type Tag, type UStatus } from '../../data/inventory';
 import { photoOf } from './photos';
 import { Checkbox } from '../../components/shadcn/checkbox';
 
@@ -696,3 +696,10 @@ export function RuleEditor({ field, tone, cur, fromActive, onBack, onApply, back
   );
 }
 const name1 = (f: RuleField, x: string) => f.options.find((o) => o.value === x)?.label ?? x;
+
+/** An amount with its pence smaller (12px) and grey (2026-11-27), so the pounds read first: "£217" ink, ".26" muted. Whole amounts
+ *  show ".00" so the column lines up. Every Units version's rent column uses it (2026-11-29). */
+export function Pounds({ n }: { n: number }) {
+  const [whole, pence] = money(n, true).split('.');
+  return <span>{whole}<span className="text-xs text-[#A3A3A3]">.{pence}</span></span>;
+}

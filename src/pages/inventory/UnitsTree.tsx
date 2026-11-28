@@ -39,7 +39,7 @@ export function UnitsTree({ props, all, structures, shapeOf, sel, go, loc, setLo
   /* Under All units: how many properties and locations it spans (2026-11-27). */
   const nLoc = new Set(shown.map((x) => x.campus)).size;
   const allSub = `${shown.length} ${shown.length === 1 ? 'property' : 'properties'} · ${nLoc} ${nLoc === 1 ? 'location' : 'locations'}`;
-  /* Under each property: where it is and what it's made of, e.g. "Durham City · 3 blocks" or "Queen's Campus · 8 houses". */
+  /* Under each property: where it is and what it's made of, e.g. "Durham City · 3 blocks" or "The Bailey · 4 buildings". */
   const subOf = (p: Property, sh: Shape) => {
     const n = sh.house ? flatsOf(p, 0, 1, edits).filter((f) => !gone(f.id)).length : p.blocks.filter((_, bi) => !gone(`${p.id}|${bi}`)).length;
     return `${p.campus} · ${n} ${sh.house ? (n === 1 ? 'house' : 'houses') : n === 1 ? 'block' : 'blocks'}`;

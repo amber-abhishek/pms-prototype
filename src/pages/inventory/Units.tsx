@@ -11,7 +11,7 @@ import { Checkbox } from '../../components/shadcn/checkbox';
 import { allUnits, choicesOf, flatsOf, money, per, rentFor, useInv, type ArchivedRow, type Field as CustomField, type Flat, type Property, type Structure, type Unit, type UStatus } from '../../data/inventory';
 import { ROOM_TYPES } from '../../data/inventory';
 import { useOpen } from '../hooks';
-import { EditLink, FieldErr, LineTabs, Menu, Modal, MultiPicker, PanelModal, Picker, PropStatus, RadioCard, levelIcon, ruleMatch, type RuleField, type RuleKind } from './common';
+import { EditLink, FieldErr, LineTabs, Menu, Modal, MultiPicker, PanelModal, Picker, Pounds, PropStatus, RadioCard, levelIcon, ruleMatch, type RuleField, type RuleKind } from './common';
 import { ColumnHead, ColumnsMenu, type SortState } from './tableKit';
 import { FilterChips, FilterGroupButton } from './viewFilter';
 import { GhostZone } from '../../components/headerCtx';
@@ -647,14 +647,14 @@ function UnitsView({ props, tree = false }: { props: Property[]; /** V2: the lef
             <>
               <div data-fill ref={scroller} onScroll={onScroll} className="flex-1 overflow-auto">
                 {pinSubs.map(({ c, j, push }) => (
-                  <div key={j} className="sticky left-0 z-[2] h-0" style={{ top: headH }}>
+                  <div key={j} className="sticky left-0 z-[2] h-0 select-none" style={{ top: headH }}>
                     <div className="absolute h-12 pr-3 flex items-center bg-white text-sm whitespace-nowrap overflow-hidden" style={{ left: subLeft(j), width: subW[j], transform: `translateY(${push}px)` }}>
                       <div className="min-w-0"><SubName c={c} /><GroupCount n={gcount(c.g).n} /></div>
                     </div>
                   </div>
                 ))}
                 {pinLead && (
-                  <div className="sticky left-0 z-[2] h-0" style={{ top: headH }}>
+                  <div className="sticky left-0 z-[2] h-0 select-none" style={{ top: headH }}>
                     <div className="absolute left-0 h-12 pl-6 pr-4 flex items-center bg-white" style={{ width: propW, transform: `translateY(${pinPush}px)` }}>
                       <LeadLabel lead={{ ...pinLead, first: true, last: false, n: countOf(gcount(pinLead.g)) }} s={gcount(pinLead.g).s} />
                     </div>
@@ -962,7 +962,8 @@ const cbW = (leadW: number) => (leadW ? 36 : 48);
 /* Tailwind needs the selectors written out: the open row's blue bar and the hover fill start at the checkbox cell. */
 const BAR: Record<number, string> = { 1: '[&>td:nth-child(1)]:shadow-[inset_2px_0_0_#2563EB]', 2: '[&>td:nth-child(2)]:shadow-[inset_2px_0_0_#2563EB]', 3: '[&>td:nth-child(3)]:shadow-[inset_2px_0_0_#2563EB]', 4: '[&>td:nth-child(4)]:shadow-[inset_2px_0_0_#2563EB]', 5: '[&>td:nth-child(5)]:shadow-[inset_2px_0_0_#2563EB]' };
 const HOVER: Record<number, string> = { 1: '[&:hover>td]:bg-[#F5F5F5] [&:hover_.peek]:visible', 2: '[&:has(>td:nth-child(n+2):hover)>td]:bg-[#F5F5F5] [&:has(>td:nth-child(n+2):hover)_.peek]:visible', 3: '[&:has(>td:nth-child(n+3):hover)>td]:bg-[#F5F5F5] [&:has(>td:nth-child(n+3):hover)_.peek]:visible', 4: '[&:has(>td:nth-child(n+4):hover)>td]:bg-[#F5F5F5] [&:has(>td:nth-child(n+4):hover)_.peek]:visible', 5: '[&:has(>td:nth-child(n+5):hover)>td]:bg-[#F5F5F5] [&:has(>td:nth-child(n+5):hover)_.peek]:visible' };
-const SUB_W: Record<string, number> = { Block: 104, Floor: 88, Flat: 88 };
+/* Block wider so a wing name clears Floor; Floor narrower so the checkbox sits closer to it (2026-11-29). */
+const SUB_W: Record<string, number> = { Block: 120, Floor: 72, Flat: 88 };
 /** The lead cell's content: name (opens its panel) over its count (no checkbox, 2026-11-26).
  *  Only a run's first row shows it; the label pins to the top while its rows scroll. A hovered row shows its own
  *  property, block, floor and flat in grey (2026-11-26), so a row deep in a run still says where it is. */
@@ -1022,7 +1023,7 @@ function UnitRowView({ u, place, lead, gs, cols, fv, leadW, cursor, open, checke
   const dash = <span className="text-[#A3A3A3]">—</span>;
   const cell = (h: string) => {
     if (h === 'Room type') return u.type;
-    if (h === 'Rent') return u.rent != null ? money(u.rent) : dash;
+    if (h === 'Rent') return u.rent != null ? <Pounds n={u.rent} /> : dash; /* pence small and grey, as V3 (2026-11-29) */
     if (h === 'Status') return <PropStatus s={u.status} />;
     if (h === 'Template') return u.template && u.weeks ? `${u.template.split(' ')[0]} · ${u.weeks} wk` : dash;
     const id = h.slice(3);

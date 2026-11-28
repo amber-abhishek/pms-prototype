@@ -40,7 +40,7 @@ export function makeSeed() {
   s = 42;
   const campuses: Campus[] = [
     { id: 'c1', name: 'Durham City', city: 'Durham' },
-    { id: 'c2', name: "Queen's Campus", city: 'Stockton-on-Tees' },
+    { id: 'c2', name: 'The Bailey', city: 'Durham' },
   ];
   const structures: Structure[] = [
     { id: 'st1', name: 'Building', levels: [{ name: 'Block', bsu: false, sellable: false }, { name: 'Floor', bsu: false, sellable: false }, { name: 'Flat', bsu: false, sellable: false }, { name: 'Room', bsu: true, sellable: true }] },

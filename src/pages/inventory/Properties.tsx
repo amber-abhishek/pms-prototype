@@ -206,7 +206,7 @@ function BulkCreateDialog({ open, onClose }: { open: boolean; onClose: () => voi
   const shape = useLayout(layoutName);
   const structure = shape.kind;
   const orgCampuses = useOrg((o) => o.campuses);
-  const campusNames = orgCampuses.length ? orgCampuses.filter((c) => c.status !== 'Inactive').map((c) => c.name) : ['Durham City', 'Queen’s Campus'];
+  const campusNames = orgCampuses.length ? orgCampuses.filter((c) => c.status !== 'Inactive').map((c) => c.name) : ['Durham City', 'The Bailey'];
   const [campus, setCampus] = useState(campusNames[0] ?? '');
   const [pattern, setPattern] = useState('Mill Lane {n}');
   const [count, setCount] = useState(6);

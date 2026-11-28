@@ -68,6 +68,8 @@ export function NoticePage() {
   const { id } = useParams();
   const n = useRms((s) => s.notices.find((x) => x.id === id));
   /* Writing a notice is a centred dialog over the list, not a page of its own. */
+  /* The list route renders this too, with no id, so opening a draft keeps the list mounted and scrolled (2026-11-29). */
+  if (!id) return <><NoticesList />{null}</>;
   if (id === 'new') return <><NoticesList /><Compose key="new" /></>;
   if (!n) return <Navigate to="/residents/notices" replace />;
   return n.status === 'Draft' ? <><NoticesList /><Compose key={n.id} draft={n} /></> : <Navigate to={`/residents/notices?open=${n.id}`} replace />;
@@ -187,7 +189,7 @@ function Compose({ draft }: { draft?: Notice }) {
         </div>
         <aside className="w-[380px] shrink-0 border-l border-[#E5E5E5] bg-[#FAFAFA] overflow-auto p-6 flex flex-col gap-4">
           <div className="flex items-center"><span className="text-sm text-[#737373] whitespace-nowrap">As Amira Rahman</span>
-            <div className="ml-auto"><Tabs value={view} onChange={setView} tabs={[{ id: 'Email', label: 'Email' }, { id: 'Portal', label: 'Portal' }]} /></div></div>
+            <div className="ml-auto"><Tabs value={view} onChange={setView} variant="segmented" tabs={[{ id: 'Email', label: 'Email' }, { id: 'Portal', label: 'Portal' }]} /></div></div>
           <ACard title="Preview"><div className="p-4">
             <div className="flex items-center gap-2 text-sm font-medium"><span className="size-5 rounded-md bg-[#4F46E5] text-white text-[11px] font-semibold flex items-center justify-center">D</span>Durham Residences{view === 'Portal' && <span className="ml-auto text-xs text-gray-400 font-normal">Pinned</span>}</div>
             <div className="text-sm font-semibold mt-3">{title || 'Untitled notice'}</div>

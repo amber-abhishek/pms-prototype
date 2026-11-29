@@ -88,7 +88,7 @@ function roomsFor(h: Hall, block: string): Room[] {
    no icons. Vacant is white with a dashed grey edge; blocked sits on light grey. */
 const ST: Record<St, { label: string; dot: string; tile: string; tone: Tone }> = {
   in: { label: 'In residence', dot: '#16A34A', tile: 'border-[#16A34A]/20 bg-[#F0FDF4]', tone: 'green' },
-  arriving: { label: 'Arriving', dot: '#2563EB', tile: 'border-[#2563EB]/20 bg-[#EFF6FF]', tone: 'blue' },
+  arriving: { label: 'Arriving', dot: '#2563EB', tile: 'border-[#2564EB]/20 bg-[#EFF6FE]', tone: 'blue' }, /* status blue: see OccupancyTimeline */
   held: { label: 'Held for offer', dot: '#F59E0B', tile: 'border-[#F59E0B]/30 bg-[#FFFBEB]', tone: 'amber' },
   vacant: { label: 'Vacant', dot: 'transparent', tile: 'border-dashed border-[#D4D4D4] bg-white', tone: 'grey' },
   blocked: { label: 'Blocked', dot: '#A3A3A3', tile: 'border-[#E5E5E5] bg-[#F5F5F5]', tone: 'grey' },

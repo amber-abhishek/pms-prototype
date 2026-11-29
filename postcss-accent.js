@@ -18,7 +18,9 @@ export const ACCENTS = {
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 /* Other brand blues in the code (the pager, focus edges, selected rows…). Each borrows the ramp step closest in lightness.
-   Left out on purpose: the blue status tone #1F45E0 (tags mean "sent / in progress", not the brand) and illustration navies. */
+   Left out on purpose: the blue status tone #1F45E0 (tags mean "sent / in progress", not the brand) and illustration navies.
+   Status blues that must not follow the theme (Occupancy's Booked bars and tiles) use hexes one step off the ramp:
+   #2564EB, #EFF6FE, #1E40AE. They look the same, and dark mode still maps them. */
 const EXTRA = ['#0C63F8', '#1A6CF8', '#1B6DF8', '#0A56D9', '#2B5CFF', '#5B8DFF', '#1E40AF', '#EAF0FF', '#EDF3FF', '#EEF4FF', '#EEF2FF', '#D3E0FF', '#DCE6FF', '#D9E3FF', '#C7D6FE', '#A9C1FC'];
 const light = (hex) => { const c = rgb(hex).map((v) => v / 255); return (Math.max(...c) + Math.min(...c)) / 2; };
 for (const hex of EXTRA) {

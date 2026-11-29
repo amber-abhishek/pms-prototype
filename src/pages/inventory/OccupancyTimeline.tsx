@@ -19,7 +19,9 @@ type Bar = { kind: Kind; from: Date; to: Date; label: string; who?: string };
 
 const BAR: Record<Kind, { cls: string; text: string; name: string; tone: Tone }> = {
   in: { cls: 'bg-[#F0FDF4] border-[#16A34A]/30 hover:border-[#16A34A]/60', text: 'text-[#166534]', name: 'In residence', tone: 'green' },
-  booked: { cls: 'bg-[#EFF6FF] border-[#2563EB]/30 hover:border-[#2563EB]/60', text: 'text-[#1E40AF]', name: 'Booked', tone: 'blue' },
+  /* Status blue, one step off the brand ramp (#2564EB, #EFF6FE, #1E40AE) so the theme colour leaves it alone
+     (postcss-accent.js): Booked stays blue whatever the accent, like the legend (2026-11-29). */
+  booked: { cls: 'bg-[#EFF6FE] border-[#2564EB]/30 hover:border-[#2564EB]/60', text: 'text-[#1E40AE]', name: 'Booked', tone: 'blue' },
   held: { cls: 'bg-[#FFFBEB] border-dashed border-[#F59E0B]/50 hover:border-[#F59E0B]', text: 'text-[#92400E]', name: 'Held for offer', tone: 'amber' },
   blocked: { cls: 'border-[#E5E5E5] hover:border-[#A3A3A3] bg-[repeating-linear-gradient(135deg,#F5F5F5_0_6px,#EBEBEB_6px_12px)]', text: 'text-[#737373]', name: 'Blocked', tone: 'grey' },
   summer: { cls: 'bg-[#F5F3FF] border-[#8B5CF6]/30 hover:border-[#8B5CF6]/60', text: 'text-[#5B21B6]', name: 'Summer let', tone: 'purple' },

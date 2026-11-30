@@ -299,29 +299,10 @@ export function makeInventorySeed() {
   const tags: TagDef[] = [];
   for (const p of properties) for (const t of p.tags) if (!tags.some((x) => x.label === t.label)) tags.push({ id: 'tg' + (tags.length + 1), ...t });
   return { properties, templates, feeTypes, fees, imports, archived, structures, fields, tags, unitEdits: {} as Record<string, Partial<Unit>>, archivedFlats: [] as string[],
-    /** Custom field values per level (block, floor or flat id) → field id → value. Prototype only. */ fieldValues: {} as Record<string, Record<string, string>> };
+    /** Custom field values per level (block, floor or flat id) → field id → value. Prototype only. */ fieldValues: seedFieldValues(properties) };
 }
 export type InvSeed = ReturnType<typeof makeInventorySeed>;
 
-/* ---------------- Store ---------------- */
-type InvState = InvSeed & {
-  set: <K extends keyof InvSeed>(key: K, fn: (v: InvSeed[K]) => InvSeed[K]) => void;
-  patchProp: (id: string, fn: (p: Property) => Partial<Property>) => void;
-  editUnit: (id: string, e: Partial<Unit>) => void;
-};
-export const useInv = create<InvState>()(
-  persist(
-    (set) => ({
-      ...makeInventorySeed(),
-      set: (key, fn) => set((st) => ({ [key]: fn(st[key]) }) as Partial<InvState>),
-      patchProp: (id, fn) => set((st) => ({ properties: st.properties.map((p) => (p.id === id ? { ...p, ...fn(p) } : p)) })),
-      editUnit: (id, e) => set((st) => ({ unitEdits: { ...st.unitEdits, [id]: { ...st.unitEdits[id], ...e } } })),
-    }),
-    { name: 'pms-inventory', storage: createJSONStorage(() => sessionStorage), version: 6, migrate: (st, v) => (v < 6 ? {} /* v5: real Durham seed (2026-11-27); v6: The Bailey's five colleges (2026-11-29) */ : termlyToWeekly(renameFrom(4)(st, v))),
-      /* A tab saved before flats were capped at 4 units gets its blocks re-split on load; edits are kept. */
-      merge: (saved, cur) => { const m = { ...cur, ...(saved as Partial<InvState>) }; return { ...m, properties: m.properties.map(fitFlats) }; } },
-  ),
-);
 
 /* Rent templates bill Weekly, not Termly (2026-11-23); a tab saved before that gets its templates switched once. */
 function termlyToWeekly<T>(st: T): T { return JSON.parse(JSON.stringify(st).split('"billing":"Termly"').join('"billing":"Weekly"')) as T; }
@@ -411,3 +392,65 @@ export function templateRent(t: Template, p: Property | undefined) {
   if (p?.letting === 'Monthly') { const m = toMonthly(t.rent, t.weeks); return `${money(m.rent, true)} / mo · ${m.months} mo`; }
   return `${money(t.rent)} / wk · ${t.weeks} wk`;
 }
+
+/* ---------------- Custom field values (2026-11-30) ----------------
+   Most custom fields come filled, so the panels, columns and filters read like a real estate's data; a few are left
+   blank (about 1 in 12) the way real records are. Values follow the room or building they describe: an accessible room
+   (the seed's own flag) says Yes, only ensuite rooms have an ensuite type, a lift where a block has 4+ floors, the top
+   floor is the quiet one, a flat's kitchen is shared by the people in it. Keys match LevelSheet's attachKey and
+   Units' unitFieldKeys: rooms by unit id, flats by flat id, floors "pid|bi|floor", blocks "pid|bi". */
+const hashOf = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const blankish = (id: string, fid: string) => hashOf(`${id}~${fid}`) % 12 === 0;
+const ASSEMBLY = ['Front lawn', 'Main car park', 'Rear courtyard', 'Chapel green', 'Bike shelter', 'Library steps'];
+function seedFieldValues(properties: Property[]): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  const put = (id: string, fid: string, v: string | null) => { if (v == null || blankish(id, fid)) return; (out[id] ??= {})[fid] = v; };
+  for (const p of properties) {
+    const layout = p.layout ?? (p.structure === 'House' ? 'Shared houses' : 'Blocks with flats');
+    const flats = layout === 'Blocks with flats', rooms = flats || layout === 'Rooms only', studio = layout === 'Studio block';
+    p.blocks.forEach((b, bi) => {
+      if (rooms) put(`${p.id}|${bi}`, 'cf6', b.floors >= 4 ? 'yes' : 'no');
+      for (let fl = 1; fl <= b.floors; fl++) {
+        if (flats) {
+          put(`${p.id}|${bi}|${fl}`, 'cf7', ASSEMBLY[hashOf(`${p.id}|${bi}`) % ASSEMBLY.length]);
+          put(`${p.id}|${bi}|${fl}`, 'cf8', fl === b.floors && b.floors > 1 ? 'yes' : 'no');
+        }
+        for (const f of flatsOf(p, bi, fl, {})) {
+          if (flats && f.units.length) put(f.id, 'cf5', String(f.units.length));
+          for (const x of f.units) {
+            const t = x.type, h = hashOf(x.id);
+            if (rooms) {
+              /* An accessible room always says so (its Wet room depends on it); only the No answers are ever left blank. */
+              const acc = !!x.accessible || /accessible/i.test(t);
+              if (acc) (out[x.id] ??= {}).cf1 = 'yes'; else put(x.id, 'cf1', 'no');
+              put(x.id, 'cf2', !/ensuite|accessible/i.test(t) ? null : x.accessible || /accessible/i.test(t) ? 'Wet room' : h % 7 === 0 ? 'Bathroom' : 'Shower room');
+            }
+            if (flats || studio) put(x.id, 'cf4', /studio|one-bed|plus/i.test(t) ? 'Double' : /ensuite/i.test(t) ? (h % 5 < 2 ? 'Small double' : 'Single') : 'Single');
+            if (studio) put(x.id, 'cf3', String(x.size || 18 + (h % 7)));
+          }
+        }
+      }
+    });
+  }
+  return out;
+}
+
+/* ---------------- Store ---------------- */
+type InvState = InvSeed & {
+  set: <K extends keyof InvSeed>(key: K, fn: (v: InvSeed[K]) => InvSeed[K]) => void;
+  patchProp: (id: string, fn: (p: Property) => Partial<Property>) => void;
+  editUnit: (id: string, e: Partial<Unit>) => void;
+};
+export const useInv = create<InvState>()(
+  persist(
+    (set) => ({
+      ...makeInventorySeed(),
+      set: (key, fn) => set((st) => ({ [key]: fn(st[key]) }) as Partial<InvState>),
+      patchProp: (id, fn) => set((st) => ({ properties: st.properties.map((p) => (p.id === id ? { ...p, ...fn(p) } : p)) })),
+      editUnit: (id, e) => set((st) => ({ unitEdits: { ...st.unitEdits, [id]: { ...st.unitEdits[id], ...e } } })),
+    }),
+    { name: 'pms-inventory', storage: createJSONStorage(() => sessionStorage), version: 7, migrate: (st, v) => (v < 7 ? {} /* v5: real Durham seed (2026-11-27); v6: The Bailey's five colleges (2026-11-29); v7: custom fields filled (2026-11-30) */ : termlyToWeekly(renameFrom(4)(st, v))),
+      /* A tab saved before flats were capped at 4 units gets its blocks re-split on load; edits are kept. */
+      merge: (saved, cur) => { const m = { ...cur, ...(saved as Partial<InvState>) }; return { ...m, properties: m.properties.map(fitFlats) }; } },
+  ),
+);

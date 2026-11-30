@@ -17,6 +17,12 @@ main, [data-scroller], .overflow-auto, .overflow-y-auto, .overflow-scroll, .over
 /* Tables and trees don't select text (2026-11-29): a double-click or shift-click on a row (multi-select) used to paint the
    row's words with the selection highlight. Inputs inside them stay selectable. */
 table, [role="tree"], [role="treegrid"], [role="grid"] { -webkit-user-select: none; user-select: none; }
+/* Locked column widths (components/shadcn/table.tsx): a fixed layout, and a cell clips what doesn't fit instead of
+   pushing into the next column (2026-11-30). No ellipsis on the cell itself: it drew a stray "…" in the row actions'
+   cell (its hover-only button sits at the cell's edge); text that can run long truncates itself (.truncate). The row
+   actions' cell isn't clipped at all. */
+table[data-locked] { table-layout: fixed; }
+table[data-locked] td:not(.row-act) { overflow: hidden; }
 table :is(input, textarea, [contenteditable="true"]), [role="tree"] :is(input, textarea), [role="grid"] :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 
 @layer base {

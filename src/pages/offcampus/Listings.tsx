@@ -73,7 +73,7 @@ function HmoTab() {
           { key: 'p', label: 'Property', className: 'py-[11px]', render: (h) => <div className="flex items-center gap-4 min-w-0"><Thumb src={listingPhoto(hmos.findIndex((x) => x.id === h.id))} w={120} h={64} /><div className="min-w-0 flex flex-col gap-1"><span className="text-base leading-6 font-medium text-[#0A0A0A] truncate max-w-[320px]" title={h.title}>{h.title}</span><span className="text-sm leading-5 text-[#737373] truncate max-w-[320px]">{h.town} · {h.type} · {h.beds} bed</span></div></div> },
           { key: 'l', label: 'Owner', render: (h) => <PersonName name={h.landlord} size={24} /> },
           { key: 's', label: 'Status', render: (h) => h.status === 'Paused'
-            ? <div className="py-1"><Tag tone="grey">Inactive</Tag><div className="text-xs text-gray-500 mt-1">{pausedLine(h)}</div></div>
+            ? <div className="py-1"><Tag tone="grey">Inactive</Tag><div className="text-xs text-gray-500 mt-2">{pausedLine(h)}</div></div>
             : <Tag tone="green">Active</Tag> },
           { key: 'a', label: '', className: 'text-right w-32', render: (h) => (
             h.status === 'Active' ? <Button size="sm" onClick={() => setPausing(h)}>Make inactive</Button>

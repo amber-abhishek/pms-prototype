@@ -16,7 +16,7 @@ import { ColumnHead, ColumnsMenu, type SortState } from './tableKit';
 import { FilterChips, FilterGroupButton } from './viewFilter';
 import { GhostZone } from '../../components/headerCtx';
 import { LevelFields, LevelSheet, New, Old, attachKey, layoutOf, useDraftValues, useFilledFields, type LevelKind } from './LevelSheet';
-import { PHOTO, photoOf } from './photos';
+import { photoOf } from './photos';
 import { PropertyDetail } from './PropertyDetail';
 import { UnitsV2, VersionToggle, useUnitsVersion } from './UnitsV2';
 import { UnitsTree } from './UnitsTree';
@@ -462,7 +462,7 @@ function UnitsView({ props, tree = false }: { props: Property[]; /** V2: the lef
     ...(allMode || !sh.house ? [{ id: 'floor', label: 'Floor', group: 'Place', icon: Stack, multi: true, options: Array.from({ length: floorMax }, (_, i) => ({ value: String(i + 1), label: `Floor ${i + 1}` })) }] : []),
     ...(tab !== 'Inactive' ? [{ id: 'status', label: 'Status', group: 'Unit', icon: CheckCircle, multi: true, options: [{ value: 'Active', meta: counts.Active }, { value: 'Draft', meta: counts.Draft }, ...(allMode ? [] : [{ value: 'Archived', meta: counts.Archived }])] }] : []),
     { id: 'type', label: 'Room type', group: 'Unit', icon: Bed, multi: true, options: ROOM_TYPES.map((t) => ({ value: t })) },
-    { id: 'rent', label: 'Rent', group: 'Unit', icon: CurrencyGbp, kind: 'number', options: [] },
+    { id: 'rent', label: 'Rent', group: 'Unit', icon: CurrencyGbp, kind: 'number', prefix: '£', unit: 'a week', options: [] },
     /* Template is a plain tick list (2026-11-26): no is / is not / empty conditions. */
     { id: 'template', label: 'Template', group: 'Unit', icon: Tag, multi: true, options: ROOM_TYPES.map((t) => ({ value: t })) },
     ...levelFields.map((x): RuleField => ({ id: x.key, label: x.f.name, group: x.lv, nest: 'Custom fields', kind: x.kind,
@@ -1080,9 +1080,17 @@ function unitHistory(u: Unit) {
   const jobs = U_JOBS.slice(h % 3, h % 3 + 3).map(([what, kind], i) => ({ what, kind, when: ['18 Nov', '3 Feb', '2 Oct 2025'][i], open: i === 0 && h % 2 === 0 }));
   return { current: let_ ? { who: name(0), rent } : null, past, jobs };
 }
-const STOCK = Object.values(PHOTO);
-/** Dummy unit photos: 3 stock photos picked by the unit id, so a unit always shows the same ones. */
-const unitPhotos = (id: string) => { const h = [...id].reduce((n, c) => n + c.charCodeAt(0), 0); return [0, 1, 2].map((i) => STOCK[(h + i * 2) % STOCK.length]); };
+/* Dummy room photos (Wikimedia Commons): bed1 Daria Cybulska CC BY-SA 3.0 · bed2 Kleon3 CC BY-SA 4.0 ·
+   bed3 Sdkb CC BY-SA 4.0 · bed4 Giulia CC0 · bath1 Smtzzz CC BY-SA 4.0 · bath2 KPNO/NOIRLab/NSF/AURA CC BY 4.0 ·
+   kitchen1 Tiia Monto CC BY-SA 3.0 · kitchen2 eimoberg CC BY 2.0 */
+const ROOM = { bed: ['bed1', 'bed2', 'bed3', 'bed4'], bath: ['bath1', 'bath2'], kitchen: ['kitchen1', 'kitchen2'] };
+/** Dummy unit photos, stable by unit id: the bedroom first, then the room's own bathroom (ensuite, studio) or the flat kitchen. */
+const unitPhotos = (u: Unit) => {
+  const h = [...u.id].reduce((n, c) => n + c.charCodeAt(0), 0);
+  const pick = (k: keyof typeof ROOM, o = 0) => `/units/${ROOM[k][(h + o) % ROOM[k].length]}.jpg`;
+  const own = /ensuite|studio/i.test(u.type);
+  return [pick('bed'), own ? pick('bath') : pick('kitchen'), own ? pick('kitchen', 1) : pick('bed', 1)];
+};
 const STATE_TONE = { Current: 'green', Past: 'grey', Open: 'orange', Fixed: 'green' } as const;
 const State = ({ s }: { s: keyof typeof STATE_TONE }) => <Pill tone={STATE_TONE[s]}>{s}</Pill>;
 export function UnitSheet({ p, unit, onClose, path, nav }: { nav?: SheetNav; p: Property; unit: (Unit & { block?: string }) | null; onClose: () => void; path: string[] }) {
@@ -1181,9 +1189,9 @@ export function UnitSheet({ p, unit, onClose, path, nav }: { nav?: SheetNav; p: 
         {!ush.house && ub && <LevelCard p={p} kind="Block" id={`${p.id}|${ubi}`} title="Block" onEdit={() => setLvEdit('block')}
           rows={[['Name', ub.name], ['Room type', ub.roomType], ['Floors', String(ub.floors)], ['Units', String(ub.rooms)]]} />}
         {/* Photos of this unit (2026-11-19). Prototype: stock photos stand in, stable by unit id; Add is a stub. */}
-        <SheetSection title={`Photos · ${unitPhotos(unit.id).length}`} action={<EditLink onClick={() => toast('Photo upload arrives with the backend')}>Add photos</EditLink>}>
+        <SheetSection title={`Photos · ${unitPhotos(unit).length}`} action={<EditLink onClick={() => toast('Photo upload arrives with the backend')}>Add photos</EditLink>}>
           <div className="grid grid-cols-3 gap-2">
-            {unitPhotos(unit.id).map((src, i) => <div key={i} className="aspect-[4/3] rounded-lg bg-[#F5F5F5] bg-cover bg-center border border-[#EBEBEB]" style={{ backgroundImage: `url(${src})` }} role="img" aria-label={`${unit.code} photo ${i + 1}`} />)}
+            {unitPhotos(unit).map((src, i) => <div key={i} className="aspect-[4/3] rounded-lg bg-[#F5F5F5] bg-cover bg-center border border-[#EBEBEB]" style={{ backgroundImage: `url(${src})` }} role="img" aria-label={`${unit.code} photo ${i + 1}`} />)}
           </div>
         </SheetSection>
         <SheetSection title="Tenancy">

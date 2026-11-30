@@ -58,7 +58,9 @@ export function MaintenanceList() {
   const rows = useMemo(() => {
     const r = scoped.filter((x) => inFilter(f.status, x.status));
     const key = (x: Fault) => (x.status === 'Waiting on parts' ? 1e9 : x.slaMins);
-    return slaFirst ? [...r].sort((a, b) => key(a) - key(b)) : [...r].sort((a, b) => b.ref.localeCompare(a.ref));
+    /* Deadline sorts both ways (2026-11-30): soonest first, or latest first. It used to flip to Ref, newest first, and
+       the arrow left Deadline for good. Waiting on parts (paused) stays last either way. */
+    return [...r].sort((a, b) => { const pa = a.status === 'Waiting on parts', pb = b.status === 'Waiting on parts'; if (pa !== pb) return pa ? 1 : -1; return (key(a) - key(b)) * (slaFirst ? 1 : -1); });
   }, [scoped, f.status, slaFirst]);
   /* Links from Home and elsewhere (?open=<id>) open the job in the side sheet over the board. */
   if (open) return <Navigate to={`/residents/maintenance?job=${open}`} replace />;
@@ -90,10 +92,10 @@ export function MaintenanceList() {
         </Toolbar>
       )}
       {view === 'board' ? <MaintenanceBoard faults={scoped} onLog={() => setLogging(true)} selected={job} onOpen={setJob} /> : (
-      <Table rows={rows} onRow={(x) => setJob(x.id)} selected={job ?? undefined} sort={slaFirst ? { key: 's', dir: 'asc', onToggle: () => setSlaFirst(false) } : { key: 'r', dir: 'desc', onToggle: () => setSlaFirst(true) }} footer={false}
+      <Table rows={rows} onRow={(x) => setJob(x.id)} selected={job ?? undefined} sort={{ key: 's', dir: slaFirst ? 'asc' : 'desc', onToggle: () => setSlaFirst((v) => !v) }} footer={false} columns={false}
         empty={<Empty art="faults" icon={Wrench} title={faults.length ? 'No faults match' : 'No faults yet'} sub={faults.length ? 'Try another search or clear the filters.' : 'Faults residents report show here.'} action={<Button icon={Plus} onClick={() => setLogging(true)}>Log a fault</Button>} />}
         cols={[
-          { key: 'r', label: 'Ref', className: 'w-[90px]', render: (x) => <span className="font-mono text-xs text-gray-500">{x.ref}</span> },
+          { key: 'r', label: 'Ref', className: 'w-[90px]', render: (x) => <span className="font-mono text-[#737373]">{x.ref}</span> },
           { key: 't', label: 'Fault', render: (x) => { const I = faultIcon[x.icon]; return <span className="flex items-center gap-2 font-medium"><I size={14} className="text-gray-500" />{x.title}</span>; } },
           { key: 'w', label: 'Where', render: (x) => <span className="text-gray-500">{x.where}</span> },
           { key: 'p', label: 'Priority', render: (x) => <PriorityPill p={x.priority} /> },

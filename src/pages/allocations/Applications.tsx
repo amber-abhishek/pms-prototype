@@ -6,10 +6,11 @@ import { Button, PageHeader, Pager, SearchInput, Sheet, Tabs, Toolbar, cx, listN
 import { Checkbox } from '../../components/shadcn/checkbox';
 import { appCounts, fmtN, useAlloc, type App, type AppStatus } from '../../data/allocations';
 import { useOpen, useTab } from '../hooks';
-import { DisplayButton, EmptyArea, Foot, Grid, Ini, Person, Pop, St, type C } from './common';
+import { EmptyArea, Foot, Grid, Ini, Person, Pop, St, type C } from './common';
 import { AppDetail, statusLabel, type Pref } from './AppDetail';
 import { AllocateSheet, AutoAllocateDialog, RejectDialog } from './AppSheets';
 import { applyFilters, fieldsFor, FilterPanel, type Filters } from './filters';
+import { ColumnsMenu } from '../inventory/tableKit';
 
 type TabId = 'To review' | 'Flagged' | 'Allocated' | 'Rejected' | 'All';
 const LEGACY: Record<string, TabId> = { 'Manual review': 'Flagged', New: 'To review', 'In review': 'To review', Offered: 'Allocated', Accepted: 'Allocated', Waitlisted: 'All', Declined: 'Rejected' };
@@ -205,10 +206,14 @@ const COLS: Record<string, { key: string; label: string }[]> = {
   Allocated: [{ key: 'unit', label: 'Unit' }, { key: 'by', label: 'Allocated by' }, { key: 'on', label: 'On' }, { key: 'offer', label: 'Offer' }],
   Rejected: [{ key: 'reason', label: 'Reason' }, { key: 'by', label: 'Rejected by' }, { key: 'on', label: 'On' }, { key: 'emailed', label: 'Emailed' }],
 };
-let hiddenCols: Record<string, string[]> = {};
+/* Columns (2026-11-30): the Units picker (ColumnsMenu), not Display: drag to reorder, the eye to show or hide. Each
+   tab keeps its shown columns in order for the session; Applicant and the row number stay first. */
+let shownCols: Record<string, string[]> = {};
+const shownOf = (tab: string) => shownCols[tab] ?? (COLS[tab] ?? []).map((c) => c.key);
 function TableDisplay({ tab }: { tab: TabId }) {
   const [, force] = useState(0);
-  return <DisplayButton cols={COLS[tab] ?? []} hidden={hiddenCols[tab] ?? []} onChange={(h) => { hiddenCols = { ...hiddenCols, [tab]: h }; force((n) => n + 1); window.dispatchEvent(new Event('alloc-cols')); }} />;
+  return <ColumnsMenu options={(COLS[tab] ?? []).map((c) => ({ id: c.key, label: c.label }))} value={shownOf(tab)}
+    onChange={(v) => { shownCols = { ...shownCols, [tab]: v }; force((n) => n + 1); window.dispatchEvent(new Event('alloc-cols')); }} />;
 }
 
 function AppTable({ tab, rows, open, setOpen }: { tab: TabId; rows: App[]; open: string | null; setOpen: (id: string | null) => void }) {
@@ -234,7 +239,7 @@ function AppTable({ tab, rows, open, setOpen }: { tab: TabId; rows: App[]; open:
     { key: 'who', label: 'Assigned to', render: (a) => (a.assignee ? <span className="flex items-center gap-2 font-medium"><Ini name={a.assignee} size={24} />{a.assignee}</span> : <span className="text-gray-500">Unassigned</span>) },
   ] : tab === 'All' ? [
     applicant,
-    { key: 'ref', label: 'Reference', render: (a) => <span className="font-mono text-xs text-gray-500">APP-{a.ref}</span> },
+    { key: 'ref', label: 'Reference', render: (a) => <span className="font-mono text-[#737373]">APP-{a.ref}</span> },
     { key: 'pref', label: '1st preference', render: (a) => <span className="text-gray-500">{a.hall} · {a.room}</span> },
     { key: 'status', label: 'Status', render: (a) => <St s={statusLabel[a.status]} /> },
     { key: 'sub', label: 'Submitted', render: (a) => <span className="text-gray-500">{a.submitted}</span> },
@@ -252,12 +257,13 @@ function AppTable({ tab, rows, open, setOpen }: { tab: TabId; rows: App[]; open:
     { key: 'emailed', label: 'Emailed', render: (a) => (a.emailed ? <span className="flex items-center gap-1.5"><Check size={14} className="text-[#0B8A4C]" />Yes</span> : <span className="text-gray-400">No</span>) },
   ];
   /* Row number first, counted through the whole list, so page 2 carries on from 26. */
-  const numbered: C<App>[] = [{ key: 'no', label: 'S.No.', className: 'w-[56px]', render: (a) => <span className="font-mono text-[#737373] tabular-nums">{order.indexOf(a) + 1}</span> }, ...cols];
+  const picked = COLS[tab] ? [cols[0], ...shownOf(tab).map((k) => cols.find((c) => c.key === k)).filter((c): c is C<App> => !!c)] : cols;
+  const numbered: C<App>[] = [{ key: 'no', label: 'S.No.', className: 'w-[56px]', render: (a) => <span className="font-mono text-[#737373] tabular-nums">{order.indexOf(a) + 1}</span> }, ...picked];
   /* The foot counts the rows in the list (all filters applied), so it always matches what you can page through. */
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex-1 overflow-auto">
-        {order.length ? <Grid cols={numbered} fill={cols.length >= 6} rows={shown} onRow={(a) => setOpen(a.id)} selected={open} hidden={hiddenCols[tab]} sort={tab === 'All' ? { key: 'sub', dir: newest ? 'desc' : 'asc', onToggle: () => setNewest((v) => !v) } : undefined} /> : <EmptyArea icon={Tray} title={`Nothing in ${tab.toLowerCase()}`} sub="Clear a filter to see more." />}
+        {order.length ? <Grid cols={numbered} fill={picked.length >= 6} rows={shown} onRow={(a) => setOpen(a.id)} selected={open} sort={tab === 'All' ? { key: 'sub', dir: newest ? 'desc' : 'asc', onToggle: () => setNewest((v) => !v) } : undefined} /> : <EmptyArea icon={Tray} title={`Nothing in ${tab.toLowerCase()}`} sub="Clear a filter to see more." />}
       </div>
       {/* The footer every table page has: the count on the left, the numbered pager on the right. */}
       <Foot right={pages > 1 && <Pager pages={pages} page={page} onPage={setPage} />}>{pages > 1 && `Showing ${shown.length} of ${fmtN(order.length)} entries`}</Foot>

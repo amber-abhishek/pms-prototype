@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowsClockwise, CheckCircle, Clock, Copy, EnvelopeSimple, Eye, Gear, Globe, MapPin, UploadSimple, XCircle } from '../../components/icons';
+import { ArrowRight, ArrowsClockwise, CheckCircle, Clock, Copy, EnvelopeSimple, Eye, Gear, Globe, MapPin, XCircle } from '../../components/icons';
 import { toast } from 'sonner';
 import { Button, Input, PageHeader, PIN, Select, Switch, Tabs, cx } from '../../components/ui';
 import { Section, Lbl as SLbl } from '../workspace/Settings';
 import { Checkbox } from '../../components/shadcn/checkbox';
 import { AMBER_REGIONS, TAKEN_DOMAINS, regionOf, stamp, useOc, type Campus, type Portal as P } from '../../data/offcampus';
 import { useWorkspace } from '../../data/workspace';
+import { Illustration } from '../../components/Illustration';
 import { Combo, ODialog, Tag, Thumb, Title } from './parts';
 
 type Sec = 'behaviour' | 'appearance' | 'site' | 'domain';
@@ -160,7 +161,8 @@ function ImageRow({ has, name, meta, wide, preview, onUpload, onDrop, onRemove, 
       onDrop={(e) => { e.preventDefault(); setOver(false); onDrop(e.dataTransfer.files?.[0]); }}
       className={cx('w-full flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed px-4 py-5 text-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/25',
         over ? 'border-primary bg-[#EFF6FF]' : 'border-[#D4D4D4] bg-[#FAFAFA] hover:border-[#A3A3A3]')}>
-      <span className="size-8 mb-1 rounded-lg border border-[#E5E5E5] bg-white flex items-center justify-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]"><UploadSimple size={16} className="text-[#404040]" /></span>
+      {/* The same upload illustration as the CSV import drop zone (2026-11-30). */}
+      <Illustration name="importFile" className="block w-[152px] h-[120px] mb-1.5" />
       <span className="text-sm leading-5 text-[#404040]">Drop an image here or <span className="font-medium text-primary">browse</span></span>
       {hint && <span className="text-xs leading-4 text-[#737373]">{hint}</span>}
     </button>
@@ -285,6 +287,7 @@ function Appearance() {
 function SiteDetails() {
   const p = useOc((s) => s.portal);
   const hmos = useOc((s) => s.hmos);
+  const homes = hmos.filter((h) => h.status === 'Active').slice(0, 3);
   const reviews = useOc((s) => s.reviews);
   const setPortal = useOc((s) => s.setPortal);
   const nav = useNavigate();
@@ -343,10 +346,41 @@ function SiteDetails() {
               <span className="flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className="size-2.5 rounded-full bg-[#E5E5E5]" />)}</span>
               <span className="ml-2 flex-1 h-6 rounded-md bg-white border border-[#EBEBEB] px-2.5 flex items-center text-xs text-[#737373] truncate">https://{host}</span>
             </div>
-            <div className="px-8 py-10 bg-gradient-to-b from-[#F7F8FA] to-white">
-              <div className="text-xl leading-7 font-medium text-[#0A0A0A]">{p.pageTitle}</div>
-              <p className="mt-1.5 max-w-[420px] text-sm leading-5 text-[#525252]">{p.heroText}</p>
-              <span className="mt-4 inline-flex h-8 px-3.5 rounded-lg text-sm font-medium text-white items-center" style={{ background: p.ctaColour }}>See homes</span>
+            {/* Prototype: a dummy home page so the frame reads as a real site (2026-11-30). Nav, a hero with search and a
+                photo, then a row of live homes from the listings, priced from dummy figures. */}
+            <div className="bg-white">
+              <div className="h-12 px-6 flex items-center gap-6 border-b border-[#F0F0F0]">
+                <span className="flex items-center gap-2 text-sm font-medium text-[#0A0A0A]"><span className="size-6 rounded-md text-white text-xs font-semibold flex items-center justify-center" style={{ background: p.ctaColour }}>D</span>Durham Off-campus</span>
+                <span className="flex gap-5 text-xs text-[#525252]"><span>Homes</span><span>Areas</span><span>Renting guide</span><span>Help</span></span>
+                <span className="ml-auto h-7 px-3 rounded-md border border-[#E5E5E5] text-xs font-medium text-[#404040] flex items-center">Sign in</span>
+              </div>
+              <div className="px-6 py-8 grid grid-cols-[1fr_260px] gap-8 items-center bg-gradient-to-b from-[#F7F8FA] to-white">
+                <div className="min-w-0">
+                  <div className="text-2xl leading-8 font-medium text-[#0A0A0A]">{p.pageTitle}</div>
+                  <p className="mt-1.5 max-w-[420px] text-sm leading-5 text-[#525252]">{p.heroText}</p>
+                  <div className="mt-5 flex items-center gap-2 max-w-[460px] h-10 pl-3 pr-1 rounded-lg bg-white border border-[#E5E5E5] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                    <MapPin size={14} className="text-[#A3A3A3] shrink-0" />
+                    <span className="flex-1 text-xs text-[#737373] truncate">Durham City · any area</span>
+                    <span className="h-5 w-px bg-[#E5E5E5]" />
+                    <span className="px-2 text-xs text-[#737373]">Sep 2027</span>
+                    <span className="h-8 px-3.5 rounded-md text-xs font-medium text-white flex items-center" style={{ background: p.ctaColour }}>See homes</span>
+                  </div>
+                  <div className="mt-3 flex gap-4 text-xs text-[#737373]"><span>{homes.length * 9}+ homes</span><span>Checked by the university</span><span>No agency fees</span></div>
+                </div>
+                <div className="h-[170px] rounded-xl bg-cover bg-center" style={{ backgroundImage: 'url(/properties/p10.jpg)' }} role="img" aria-label="Durham street" />
+              </div>
+              <div className="px-6 pb-7">
+                <div className="flex items-baseline justify-between"><div className="text-sm font-medium text-[#0A0A0A]">Homes near Durham</div><span className="text-xs" style={{ color: p.ctaColour }}>See all</span></div>
+                <div className="mt-3 grid grid-cols-3 gap-4">
+                  {homes.map((h, i) => (
+                    <div key={h.id} className="min-w-0">
+                      <div className="aspect-[4/3] rounded-lg bg-cover bg-center bg-[#F5F5F5]" style={{ backgroundImage: `url(/units/${['bed2', 'kitchen1', 'bed1'][i]}.jpg)` }} role="img" aria-label={h.title} />
+                      <div className="mt-2 text-xs font-medium text-[#0A0A0A] truncate">{h.title}</div>
+                      <div className="text-xs text-[#737373] truncate">{h.type} · {h.beds} beds · £{[149, 165, 138][i]} / wk</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </Group>

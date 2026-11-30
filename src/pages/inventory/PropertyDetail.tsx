@@ -197,6 +197,7 @@ export function PropertyDetail({ id: idProp, onClose }: { id?: string; onClose?:
               ))}
             </SheetSection>
             )}
+            <OccupancySection p={p} />
             {/* What the property is (reference, layout, zone); units and letting period are in the key facts above, so they
                 aren't said twice (2026-11-23). Who created it is record history, so it closes the card as one quiet line. */}
             <SheetSection title="Details" action={<EditLink onClick={() => setEditOpen('basics')} />}>
@@ -209,6 +210,7 @@ export function PropertyDetail({ id: idProp, onClose }: { id?: string; onClose?:
                 <p className="mt-3 pb-2.5 pt-1 text-xs leading-4 text-[#737373]">Created by {p.createdBy} on {p.created}</p>
               </div>
             </SheetSection>
+            <ContactsSection p={p} />
           </div>
         )}
         {tab === 'units' && (
@@ -859,3 +861,49 @@ export function EditSheet({ p, which, onClose }: { p: Property; which: null | 'b
   );
 }
 
+
+/* ---------- Overview: occupancy and who to call (2026-11-30: "overview without the steps looks empty") ---------- */
+/** 2026/27 occupancy as one bar: let (green), offered and awaiting acceptance (blue), still free (grey). */
+function OccupancySection({ p }: { p: Property }) {
+  const pct = PRE_LET[p.id];
+  if (pct == null || !p.units) return null;
+  const let_ = Math.round((p.units * pct) / 100);
+  const offered = Math.min(p.units - let_, Math.round(p.units * 0.04));
+  const free = p.units - let_ - offered;
+  const parts = [{ k: 'Let', n: let_, c: '#0B8A4C' }, { k: 'Offered', n: offered, c: '#2564EB' }, { k: 'Free', n: free, c: '#D4D4D4' }];
+  return (
+    <SheetSection title="Occupancy · 2026/27">
+      <div className="py-1">
+        <div className="flex h-2 rounded-full overflow-hidden gap-0.5 bg-[#F5F5F5]">
+          {parts.filter((x) => x.n > 0).map((x) => <div key={x.k} style={{ width: `${(x.n / p.units) * 100}%`, background: x.c }} />)}
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-3">
+          {parts.map((x) => (
+            <div key={x.k} className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs leading-4 text-[#737373]"><span className="size-2 rounded-full shrink-0" style={{ background: x.c }} />{x.k}</div>
+              <div className="mt-1 text-sm leading-5 font-medium tabular-nums">{x.n.toLocaleString()} <span className="font-normal text-[#737373]">units</span></div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </SheetSection>
+  );
+}
+
+const MANAGERS = ['Helen Ward', 'Mark Ellis', 'Priya Shah', 'Owen Price', 'Claire Dunn', 'Tom Okafor'];
+/** Who to call: the hall manager, the warden's out-of-hours line, reception. */
+function ContactsSection({ p }: { p: Property }) {
+  const h = [...p.id].reduce((n, c) => n + c.charCodeAt(0), 0);
+  const slug = p.name.replace(/^College of /, '').split(' ')[0].toLowerCase().replace(/[^a-z]/g, '');
+  return (
+    <SheetSection title="Contacts">
+      <div className="-my-2.5">
+        <DL rows={[
+          ['Hall manager', MANAGERS[h % MANAGERS.length]],
+          ['Warden, out of hours', <span className="tabular-nums">{p.wardenPhone || '—'}</span>],
+          ['Reception', `${slug}.reception@durham.ac.uk`],
+        ]} />
+      </div>
+    </SheetSection>
+  );
+}

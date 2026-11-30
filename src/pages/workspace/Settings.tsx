@@ -4,7 +4,7 @@ import { rowAttrs, useRowMotion } from '../../components/rowMotion';
 import { Link, useBeforeUnload, useBlocker, useSearchParams } from 'react-router-dom';
 import {
   Archive, EnvelopeSimple, PencilSimple, ArrowUpRight, Calculator, ChatCenteredText, Key, SlidersHorizontal, ArrowsLeftRight, DeviceMobile, Bank, Bell, CalendarBlank, Check, Globe, Money, Moon, Sun, CreditCard, DoorOpen, Gear, UserCircle, Info, Plug, Plus, Textbox, TreeStructure,
-  UploadSimple, Warning, WarningCircle, WebhooksLogo, type Icon,
+  Warning, WarningCircle, WebhooksLogo, type Icon,
 } from '../../components/icons';
 import { toast } from 'sonner';
 import { Button, DL, Input, Pill, Switch, Textarea, TitleH1, cx } from '../../components/ui';
@@ -273,10 +273,11 @@ export function SettingsGeneral() {
             <label><Lbl>Short name</Lbl><Input aria-invalid={!!err.short} className={bad(err.short)} value={d.short} onChange={(e) => up({ short: e.target.value })} /><Err>{err.short}</Err></label>
           </div>
           <div><Lbl>Logo</Lbl>
-            <div className="flex items-center gap-3">
-              <span className="size-12 rounded-lg text-white text-lg font-semibold flex items-center justify-center" style={{ background: c }}>D</span>
-              <span className="mr-3"><span className="block text-sm text-[#0A0A0A]">{d.logo}</span><span className="block text-xs text-[#737373]">SVG or PNG, at least 256px</span></span>
-              <Button size="sm" icon={UploadSimple} onClick={() => { up({ logo: 'durham-crest-2026.svg' }); toast('durham-crest-2026.svg uploaded', { description: 'Save to use it.' }); }}>Replace</Button>
+            {/* One file row, as the portal's Logo (2026-11-30): Replace sits at the row's right end, not after the name. */}
+            <div className="flex items-center gap-3 rounded-xl border border-[#E5E5E5] bg-white p-3">
+              <span className="size-10 shrink-0 rounded-lg text-white text-base font-semibold flex items-center justify-center" style={{ background: c }}>D</span>
+              <span className="min-w-0 flex-1"><span className="block text-sm leading-5 font-medium text-[#0A0A0A] truncate">{d.logo}</span><span className="block text-xs leading-4 text-[#737373]">SVG or PNG, at least 256px</span></span>
+              <Button size="sm" onClick={() => { up({ logo: 'durham-crest-2026.svg' }); toast('durham-crest-2026.svg uploaded', { description: 'Save to use it.' }); }}>Replace</Button>
             </div>
           </div>
           <div><Lbl>Brand colour</Lbl>

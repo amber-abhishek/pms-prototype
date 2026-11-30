@@ -284,6 +284,8 @@ body[data-accent="orange"] { --primary: 21 90% 48%; --primary-hover: 17 88% 40%;
   padding-left: calc(var(--tx, 16px) - 12px);
 }
 [data-toolbar]:has([data-tab-band]) > * { align-self: center; }
+/* The Columns button comes in through a display:contents slot, so it is a flex item of the band too (2026-11-30). */
+[data-toolbar]:has([data-tab-band]) > [data-col-slot] > * { align-self: center; }
 [data-toolbar]:has([data-tab-band]) > :has([data-tab-band]) { align-self: stretch; display: flex; align-items: flex-end; }
 [data-tab-band] { padding-top: 16px; }
 [data-folder-pill] { background: #fff; border: 1px solid var(--tab-line); border-bottom: 0; border-radius: 10px 10px 0 0; }

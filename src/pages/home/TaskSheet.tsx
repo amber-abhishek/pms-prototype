@@ -162,7 +162,7 @@ export function TaskSheet({ scope, task, onClose, nav: sheetNav }: { nav?: Sheet
       {tab === 'overview' ? <>
         {task.snoozed && !task.done && <div className="mb-3"><Note tone="grey" icon={AlarmClock} title={`Snoozed until ${task.snoozed.label}`}>Hidden from Mine until then.</Note></div>}
         {main && dt.decide && task.to && (
-          <button type="button" onClick={() => { onClose(); nav(task.to!); }} className="block w-full mb-3 text-left rounded-lg hover:ring-2 hover:ring-black/5">
+          <button type="button" onClick={() => { onClose(); nav(task.to!); }} className="block w-full mb-3 text-left rounded-lg [&>div]:transition-colors hover:[&>div]:bg-[#F5F5F5] hover:[&>div]:!border-[#D4D4D4]">
             <Note tone="grey" icon={Info} title={dt.decide.title}>{dt.decide.sub}</Note>
           </button>
         )}

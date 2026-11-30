@@ -248,7 +248,9 @@ const pinRef = (el: HTMLDivElement | null) => {
   if (!el || !main) return;
   pinMain = main;
   const set = () => main.style.setProperty('--tb-h', `${el.offsetHeight}px`);
-  set(); pinRO = new ResizeObserver(set); pinRO.observe(el);
+  /* Border box, not the default content box (2026-11-30): the 16px padding under a tab band arrives by CSS once a
+     table mounts (styles.css), and a content-box observer never saw it, so the column header pinned 16px too high. */
+  set(); pinRO = new ResizeObserver(set); pinRO.observe(el, { box: 'border-box' });
 };
 export const PIN = { ref: pinRef, 'data-toolbar': '' } as const;
 /** No visible page heading (Amber Connect has none; the breadcrumb names the page). The title stays as a screen-reader h1,
@@ -678,7 +680,7 @@ export function Table<T extends { id: string }>({ cols, rows, onRow, empty, afte
     /* 2820:111: 36px header, 12px medium #737373, #E5E5E5 rule; 40px rows, 14px, #F5F5F5 rules; 20px outer padding. */
     <UITable className="text-[#0A0A0A]">
       <TableHeader className="sticky top-0 z-[1]"><TableRow>{group && <TableHead className={cx(card ? 'pl-5' : 'pl-[var(--cx,12px)]', 'w-[120px]', group.className)}>{group.label}</TableHead>}{visible.map((c, i) => <TableHead key={c.key} aria-sort={sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined} className={cx(i === 0 && !group && (card ? 'pl-5' : 'pl-[var(--cx,12px)]'), i === visible.length - 1 && (card ? 'pr-5' : 'pr-[var(--cx,12px)]'), c.className)}>{withPicker(i === visible.length - 1, sort?.key === c.key ? (
-        <button type="button" disabled={!sort.onToggle} onClick={sort.onToggle} className="relative inline-flex items-center gap-1 text-[#0A0A0A] font-medium disabled:cursor-default after:absolute after:-inset-y-1 after:-inset-x-1 after:content-['']">{c.label}{sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</button>
+        <button type="button" disabled={!sort.onToggle} onClick={sort.onToggle} className="relative inline-flex items-center gap-1 uppercase text-[#0A0A0A] font-medium disabled:cursor-default after:absolute after:-inset-y-1 after:-inset-x-1 after:content-['']">{c.label}{sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</button>
       ) : c.label)}</TableHead>)}</TableRow></TableHeader>
       <TableBody ref={bodyRef}>
         {items.map(({ row: r, motion }, ri) => (

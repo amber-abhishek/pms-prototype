@@ -46,7 +46,7 @@ export function RequestsList() {
           sub="Room swaps, guests and early arrivals show here."
           action={tab !== 'Approved' && <Button icon={Check} onClick={() => setTab('Approved')}>See approved</Button>} />}
         cols={[
-          { key: 'ref', label: 'Ref', className: 'w-[90px]', render: (r) => <span className="font-mono text-xs text-gray-500">{r.ref}</span> },
+          { key: 'ref', label: 'Ref', className: 'w-[90px]', render: (r) => <span className="font-mono text-[#737373]">{r.ref}</span> },
           { key: 'k', label: 'Type', render: (r) => { const I = kindIcon[r.kind]; return <span className="flex items-center gap-2 font-medium"><I size={14} className="text-gray-500" />{r.kind}</span>; } },
           { key: 'w', label: 'Resident', render: (r) => <span className="flex items-center gap-2.5 min-w-0"><Person name={r.who} /><span className="font-medium truncate">{r.who}</span></span> },
           { key: 'd', label: 'Detail', render: (r) => <span className="text-gray-500">{r.detail}</span> },

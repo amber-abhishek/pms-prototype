@@ -261,25 +261,27 @@ export function UnitsV2({ props }: { props: Property[] }) {
   const CH = { multi: true };
   const NUM = { kind: 'number' as const, options: [], ops: ['eq', 'gt', 'lt'] };
   const TXT = { kind: 'text' as const, options: [], ops: ['has', 'eq'] };
+  /* Rents are weekly: "£ [180] a week" in the rule, "less than £180 a week" in its chip (2026-11-30). */
+  const WEEKLY = { prefix: '£', unit: 'a week' };
   const ruleFields: RuleField[] = [
     { id: 'layout', label: 'Layout', group: 'Property', icon: Stack, ...CH, options: [...new Set(props.map(layoutOf))].map((v) => ({ value: v, meta: props.filter((p) => layoutOf(p) === v).length })) },
     { id: 'type', label: 'Room type', group: 'Units', icon: Bed, ...CH, options: ROOM_TYPES.map((v) => ({ value: v })) },
     ...(inact ? [] : [{ id: 'status', label: 'Status', group: 'Units', icon: ToggleLeft, ...CH, options: (['Active', 'Inactive', 'Draft'] as UStatus[]).map((v) => ({ value: v })) } as RuleField]),
     { id: 'let', label: 'Occupancy', group: 'Occupancy', icon: CheckCircle, ...CH, options: LET_ORDER.map((v) => ({ value: v, label: v.replace(/^Occupancy u/, 'U').replace(/^Occupancy /, '') })) },
     { id: 'vacant', label: 'Vacant', group: 'Occupancy', icon: Door, ...CH, options: ['Has vacant units', 'Fully occupied'].map((v) => ({ value: v })) },
-    { id: 'avgRent', label: 'Avg rent', group: 'Rent', icon: CurrencyGbp, ...NUM },
-    { id: 'minRent', label: 'Lowest rent', group: 'Rent', icon: CurrencyGbp, ...NUM },
-    { id: 'maxRent', label: 'Highest rent', group: 'Rent', icon: CurrencyGbp, ...NUM },
+    { id: 'avgRent', label: 'Avg rent', group: 'Rent', icon: CurrencyGbp, ...NUM, ...WEEKLY },
+    { id: 'minRent', label: 'Lowest rent', group: 'Rent', icon: CurrencyGbp, ...NUM, ...WEEKLY },
+    { id: 'maxRent', label: 'Highest rent', group: 'Rent', icon: CurrencyGbp, ...NUM, ...WEEKLY },
     { id: 'name', label: 'Name', group: 'Property', icon: TextT, ...TXT },
     { id: 'campus', label: 'Location', group: 'Property', icon: MapPin, ...CH, options: [...new Set(props.map((p) => p.campus))].map((v) => ({ value: v })) },
     { id: 'address', label: 'Address', group: 'Property', icon: MapPin, ...TXT },
     { id: 'letting', label: 'Letting', group: 'Property', icon: CalendarBlank, ...CH, options: [...new Set(props.map((p) => p.letting))].map((v) => ({ value: v })) },
     { id: 'tags', label: 'Tags', group: 'Property', icon: Tag, ...CH, options: [...new Set(props.flatMap((p) => p.tags.map((t) => t.label)))].map((v) => ({ value: v })) },
-    { id: 'units', label: 'Units', group: 'Units', icon: Hash, ...NUM },
-    { id: 'occupied', label: 'Occupied', group: 'Units', icon: Users, ...NUM },
-    { id: 'active', label: 'Active', group: 'Units', icon: Hash, ...NUM },
-    { id: 'inactive', label: 'Inactive', group: 'Units', icon: Hash, ...NUM },
-    { id: 'weeks', label: 'Tenancy (weeks)', group: 'Units', icon: CalendarBlank, ...NUM },
+    { id: 'units', label: 'Units', group: 'Units', icon: Hash, ...NUM, unit: 'units' },
+    { id: 'occupied', label: 'Occupied', group: 'Units', icon: Users, ...NUM, unit: 'units' },
+    { id: 'active', label: 'Active', group: 'Units', icon: Hash, ...NUM, unit: 'units' },
+    { id: 'inactive', label: 'Inactive', group: 'Units', icon: Hash, ...NUM, unit: 'units' },
+    { id: 'weeks', label: 'Tenancy', group: 'Units', icon: CalendarBlank, ...NUM, unit: 'weeks' },
     { id: 'any', label: 'Any field', group: 'Search', icon: TextT, ...TXT },
   ];
 

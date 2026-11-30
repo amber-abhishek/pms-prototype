@@ -21,7 +21,8 @@ export function chipText(f: RuleField, vs: string[]): { field: string; value: st
   if (!f.kind) return { field: f.label, value: list(vs) };
   const [op, ...args] = vs;
   if (NO_ARG.includes(op)) return { field: f.label, value: RULE_OPS[f.kind].find(([k]) => k === op)?.[1] ?? op };
-  if (f.kind === 'number') return { field: f.label, value: `${op === 'gt' ? '>' : op === 'lt' ? '<' : '='} ${f.id.toLowerCase().includes('rent') ? '£' : ''}${args[0]}` };
+  /* Numbers read as words with their unit (2026-11-30): "more than 5 days", "less than £180 a week", not "> 5". */
+  if (f.kind === 'number') return { field: f.label, value: `${op === 'gt' ? 'more than' : op === 'lt' ? 'less than' : 'is'} ${f.prefix ?? ''}${args[0]}${f.unit ? ` ${f.unit}` : ''}` };
   if (f.kind === 'text') return { field: f.label, value: `${op === 'eq' ? 'is' : 'contains'} “${args[0]}”` };
   return { field: f.label, value: `${op === 'not' ? 'not ' : ''}${list(args)}` };
 }

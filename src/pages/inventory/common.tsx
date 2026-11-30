@@ -484,7 +484,9 @@ export function PropStack({ props, label }: { props: { id: string; name: string 
 export type RuleKind = 'choice' | 'number' | 'text' | 'yesno';
 export type RuleField = { id: string; label: string; group: string; icon: Icon; /** Its icon tile's colour; by position when unset. */ tone?: Tone; options: { value: string; label?: string; meta?: number }[]; multi?: boolean; kind?: RuleKind;
   /** Kept behind one row of this name (Custom fields ›) so the main list stays short; a search still finds it (2026-11-26). */ nest?: string;
-  /** A typed field's conditions, when only some of its kind's apply (Units V2's choices: is / is not, 2026-11-27). */ ops?: string[] };
+  /** A typed field's conditions, when only some of its kind's apply (Units V2's choices: is / is not, 2026-11-27). */ ops?: string[];
+  /** A number field's unit and currency, around its box and in its chip ("£ [180] a week", "[5] days", 2026-11-30): a
+      bare "More than 5" didn't say 5 what. */ unit?: string; prefix?: string };
 const RULE_TONES: Tone[] = ['blue', 'green', 'purple', 'amber', 'orange', 'red'];
 export const RULE_OPS: Record<RuleKind, [string, string][]> = {
   choice: [['is', 'is'], ['not', 'is not'], ['empty', 'is empty'], ['filled', 'is not empty']],
@@ -654,12 +656,14 @@ export function RuleEditor({ field, tone, cur, fromActive, onBack, onApply, back
               <label key={k} className="mx-2 h-9 px-2 rounded-md hover:bg-[#F5F5F5] flex items-center gap-2.5 text-sm cursor-pointer">
                 <input type="radio" name={`${field.id}-op`} checked={on} onChange={() => setOp(k)} className="size-4 shrink-0 rounded accent-primary" />
                 <span className={cx('whitespace-nowrap', k === 'empty' || k === 'filled' ? 'text-[#737373]' : 'text-ink')}>{l[0].toUpperCase() + l.slice(1)}</span>
+                {on && arg && field.prefix && <span className="ml-auto -mr-1 shrink-0 text-sm text-[#737373]">{field.prefix}</span>}
                 {on && arg && (
                   <input aria-label={`${l} value`} inputMode={kind === 'number' ? 'decimal' : undefined} value={vs[0] ?? ''} ref={(el) => el?.focus({ preventScroll: true })}
                     onChange={(e) => setVs([e.target.value])} onKeyDown={(e) => e.key === 'Enter' && apply()} onClick={(e) => e.preventDefault()}
                     placeholder={kind === 'number' ? '0' : 'Text'}
-                    className="ml-auto w-[120px] h-7 px-2 rounded-md border border-input bg-white text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
+                    className={cx('h-7 px-2 rounded-md border border-input bg-white text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25', !field.prefix && 'ml-auto', field.unit ? 'w-[64px]' : 'w-[120px]')} />
                 )}
+                {on && arg && field.unit && <span className="shrink-0 text-sm text-[#737373] whitespace-nowrap">{field.unit}</span>}
               </label>
             );
           })}

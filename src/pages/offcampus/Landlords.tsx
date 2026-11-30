@@ -112,7 +112,7 @@ export function Landlords({ bare }: { bare?: boolean } = {}) {
             <MultiFilter label="Applied" value={whenF} onChange={setWhenF} options={WHEN.map((w) => ({ value: w }))} />
           </>} />}
         {!rows0.length ? <NoLandlords /> : (
-          <Table fill rows={rows} onRow={(l) => setOpen(l.id)} selected={open ?? undefined}
+          <Table fill columns={false} rows={rows} onRow={(l) => setOpen(l.id)} selected={open ?? undefined}
             footer={false}
             empty={q
               ? <Empty title="No owner matches that search" sub="Try another name or clear the search." />

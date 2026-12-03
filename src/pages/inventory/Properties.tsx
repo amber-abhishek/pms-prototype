@@ -46,12 +46,10 @@ export function PropertiesPage() {
   const layoutNames = useInv((st) => st.structures).map((x) => x.name);
   const [statusF, setStatusF] = useState<string[]>([]);
   const [sort, setSort] = useState<{ key: 'name' | 'units'; dir: 1 | -1 } | null>(null);
-  const list = useMemo(() => (empty ? [] : props).filter((p) => p.status !== 'Archived'), [props, empty]);
-  /* Archived properties stay out of the list until the Status filter asks for them. */
-  const archivedShown = !empty && statusF.includes('Archived');
-  /* The list and its toolbar stay while anything exists, archived included, so the Archived filter is always reachable. */
+  /* Every property is listed, archived ones included (2026-12-02); the Status filter narrows it. */
+  const list = useMemo(() => (empty ? [] : props), [props, empty]);
   const anyProps = !empty && props.length > 0;
-  const rows = (archivedShown ? props : list)
+  const rows = list
     .filter((p) => (!campusF.length || campusF.includes(p.campus)) && (!layoutF.length || layoutF.includes(layoutOf(p))) && (!statusF.length || statusF.includes(p.status)) && (!q || (p.name + p.address).toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => !sort ? 0 : sort.dir * (sort.key === 'units' ? a.units - b.units : a.name.localeCompare(b.name)));
   shownOrder.ids = rows.map((p) => p.id);
@@ -77,6 +75,12 @@ export function PropertiesPage() {
     patchProp(p.id, (x) => ({ status: 'Archived', archivedFrom: x.status, activity: logAct(x, `Archived ${x.name}`) }));
     toast.success(`${p.name} archived`, { action: { label: 'Undo', onClick: () => patchProp(p.id, () => ({ status: p.status })) } });
   };
+  /* Active ⇄ Inactive from the row menu; Undo puts the old status back. */
+  const setActive = (p: Property, on: boolean) => {
+    const to = on ? 'Active' : 'Inactive';
+    patchProp(p.id, (x) => ({ status: to, activity: logAct(x, on ? `Made ${x.name} active` : `Made ${x.name} inactive`) }));
+    toast.success(`${p.name} ${to.toLowerCase()}`, { action: { label: 'Undo', onClick: () => patchProp(p.id, () => ({ status: p.status })) } });
+  };
   /* Restore puts it back as it was when archived (Inactive if that isn't known), so nothing starts letting by surprise. */
   const restore = (p: Property) => {
     const to = p.archivedFrom && p.archivedFrom !== 'Archived' ? p.archivedFrom : 'Inactive';
@@ -85,15 +89,13 @@ export function PropertiesPage() {
   };
 
   const cols = [
-    /* Figma 3884:39809 row: 116×62 photo (r6), then a 12px blue kicker, the 14px medium name and a grey street · postcode line; 84px tall. */
+    /* Photo, then the medium name and a grey street · postcode line. */
     { key: 'name', label: head('Property', 'name'), className: 'py-[11px]', render: (p: Property) => {
-      const k = KICKER[p.id] ?? (p.status === 'Active' ? null : 'No occupancy 2026/27');
       return (
         <span className="flex items-center gap-4 min-w-0">
           {PHOTO[p.id] ? <img src={PHOTO[p.id]} alt="" loading="lazy" className="w-[120px] h-16 rounded-[5px] object-cover shrink-0 bg-[#F5F5F5]" />
             : <span className="w-[120px] h-16 rounded-[5px] bg-[#F5F5F5] shrink-0 flex items-center justify-center"><Buildings size={20} className="text-[#A3A3A3]" /></span>}
           <span className="min-w-0 flex flex-col gap-1">
-            {k && <span className={cx('text-xs leading-4 font-medium', KICKER[p.id] ? 'text-[#0284C7]' : 'text-[#737373]')}>{k}</span>}
             <span className="text-base leading-6 font-medium text-[#0A0A0A] truncate max-w-[320px]" title={p.name}>{p.name}</span>
             <span className="text-sm leading-5 text-[#737373] truncate max-w-[320px]">{shortAddress(p.address)}</span>
           </span>
@@ -104,11 +106,17 @@ export function PropertiesPage() {
     { key: 'Layout', label: 'Layout', render: (p: Property) => <span className="text-[#404040]">{layoutOf(p)}</span> },
     { key: 'Tags', label: 'Tags', render: (p: Property) => <Tags tags={p.tags} /> },
     { key: 'Units', label: head('Units', 'units'), render: (p: Property) => <span className="font-medium tabular-nums">{p.units.toLocaleString('en-GB')}</span> },
+    { key: 'Occupancy', label: 'Occupancy', hide: true, render: (p: Property) => {
+      const v = PRE_LET[p.id];
+      if (v == null) return <span className="text-[#A3A3A3]">—</span>;
+      return <span className="font-medium tabular-nums">{v}%</span>;
+    } },
     { key: 'Status', label: 'Status', render: (p: Property) => <PropStatus s={p.status} /> },
     {
       key: 'menu', label: <span className="sr-only">Actions</span>, className: 'w-14 text-right', render: (p: Property) => (
         <Menu width={168} trigger={(o) => <button type="button" aria-label={`More for ${p.name}`} onClick={(e) => { e.stopPropagation(); o(); }} className="size-8 rounded-lg border border-[#E5E5E5] bg-white hover:bg-[#F5F5F5] inline-flex items-center justify-center text-[#404040]"><DotsThree size={16} strokeWidth={1.75} /></button>}
-          items={p.status === 'Archived' ? [{ label: 'Restore', icon: ArrowCounterClockwise, onClick: () => restore(p) }] : [{ label: 'Edit', icon: PencilSimple, onClick: () => setEditing(p) }, 'sep', { label: 'Archive', icon: Archive, danger: true, onClick: () => archive(p) }]} />
+          items={p.status === 'Archived' ? [{ label: 'Restore', icon: ArrowCounterClockwise, onClick: () => restore(p) }] : [{ label: 'Edit', icon: PencilSimple, onClick: () => setEditing(p) },
+            ...(p.status === 'Inactive' || p.status === 'Draft' ? [{ label: 'Make active', icon: CheckCircle, onClick: () => setActive(p, true) }] : p.status === 'Active' ? [{ label: 'Make inactive', icon: PauseCircle, onClick: () => setActive(p, false) }] : []), 'sep' as const, { label: 'Archive', icon: Archive, danger: true, onClick: () => archive(p) }]} />
       ),
     },
   ];
@@ -141,12 +149,12 @@ export function PropertiesPage() {
               <SelectFilter label="Location" width={220} value={campusF[0] ?? ''} onChange={(v) => setCampusF(v ? [v] : [])}
                 options={[...new Set(props.map((x) => x.campus))].map((c) => ({ value: c, meta: props.filter((x) => x.campus === c).length }))} />
               <MultiFilter label="Layout" value={layoutF} onChange={setLayoutF} options={layoutNames.map((value) => ({ value }))} />
-              <MultiFilter label="Status" value={statusF} onChange={setStatusF} width={240} options={[{ value: 'Active', tone: 'green' }, { value: 'Draft', tone: 'amber' }, { value: 'Inactive', tone: 'grey' }, { value: 'Closed to allocations', tone: 'amber' }, { value: 'Archived', tone: 'red' }]} />
+              <MultiFilter label="Status" value={statusF} onChange={setStatusF} width={240} options={[{ value: 'Active', tone: 'green' }, { value: 'Draft', tone: 'amber' }, { value: 'Inactive', tone: 'grey' }, { value: 'Archived', tone: 'red' }]} />
             </div>
           </div>
           <Table rows={rows} cols={cols} onRow={(p) => nav(`/properties/${p.id}`)}
             empty={<Empty title="No properties match" sub="Try another location or clear the search." />}
-            footer="always" summary={archivedShown ? `${rows.length} ${rows.length === 1 ? 'property' : 'properties'}` : rows.length === list.length ? `${list.length} ${list.length === 1 ? 'property' : 'properties'}` : `${rows.length} of ${list.length} properties`} />
+            footer="always" summary={rows.length === list.length ? `${list.length} ${list.length === 1 ? 'property' : 'properties'}` : `${rows.length} of ${list.length} properties`} />
         </>
       )}
       <ImportDialog open={importOpen} onClose={() => setImport(false)} />
@@ -160,7 +168,6 @@ export function PropertiesPage() {
 /* Dummy row details for the Figma kicker (the backend has none yet); photos come from ./photos. */
 /** Dummy pre-let share per property (no backend yet); the list's kicker and the property sheet's key facts share it. */
 export const PRE_LET: Record<string, number> = { col: 88, jb: 83, ust: 94, ste: 91, hb: 86, js: 89 };
-const KICKER: Record<string, string> = Object.fromEntries(Object.entries(PRE_LET).map(([k, v]) => [k, `${v}% occupancy`]));
 /** "South Road, Durham DH1 3DF" → "South Road · DH1 3DF". */
 const shortAddress = (a: string) => { const parts = a.split(', '); const pc = parts[parts.length - 1].split(' ').slice(-2).join(' '); return parts.length > 1 ? `${parts[0]} · ${pc}` : a; };
 
@@ -367,8 +374,8 @@ function LiveTenanciesDialog({ p, onClose }: { p: Property | null; onClose: () =
     if (!p) return;
     const prev = p.status;
     if (choice === 'stop') {
-      patchProp(p.id, (x) => ({ status: 'Closed to allocations', archiveOn: '19 Jun 2027', activity: logAct(x, 'Closed to allocations · archive booked for 19 Jun 2027') }));
-      toast.success(`${short} is out of the 2027/28 term · archives on 19 Jun 2027`, { action: { label: 'Undo', onClick: () => patchProp(p.id, () => ({ status: prev, archiveOn: undefined })) } });
+      patchProp(p.id, (x) => ({ status: 'Archived', archiveOn: '19 Jun 2027', activity: logAct(x, 'Archived · current residents stay until 18 Jun 2027') }));
+      toast.success(`${short} archived · residents stay until 18 Jun 2027`, { action: { label: 'Undo', onClick: () => patchProp(p.id, () => ({ status: prev, archiveOn: undefined })) } });
     } else {
       patchProp(p.id, (x) => ({ archiveOn: '19 Jun 2027', activity: logAct(x, 'Scheduled the archive for 19 Jun 2027') }));
       toast.success(`${short} archives on 19 Jun 2027`);

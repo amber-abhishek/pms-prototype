@@ -316,7 +316,7 @@ export function UnitsV2({ props }: { props: Property[] }) {
         <div className="flex-1 min-h-0 flex bg-white">
           <section className="flex-1 min-w-0 flex flex-col">
             {/* Heading band and All / Inactive folder tabs (2026-11-26), as V1; the toolbar sits under them on white. */}
-            <div className="shrink-0 px-6 pt-6 pb-2 bg-[#F5F5F5]">
+            <div className="shrink-0 px-6 pt-6 pb-2 bg-[#FAFAFA]">
               <h1 className="text-xl leading-7 font-medium text-ink">Units</h1>
               {/* The sub line of plain facts, as V1 (2026-11-26): units, properties, locations; no active count. */}
               <p className="mt-1 text-sm leading-5 text-[#737373] truncate">{[`${counts.all.toLocaleString('en-GB')} units`, `${counts.props} ${counts.props === 1 ? 'property' : 'properties'}`, ...(rules.campus?.length ? [] : [`${counts.locs} ${counts.locs === 1 ? 'location' : 'locations'}`])].join(' · ')}</p>

@@ -46,7 +46,7 @@ export function PropertyDetail({ id: idProp, onClose }: { id?: string; onClose?:
   const loc = useLocation();
   const close = onClose ?? (() => nav('/properties'));
   /* ↑ ↓ (and the keys) step through the Properties list as it is shown; straight from a link, through every unarchived property. */
-  const allIds = useInv((s) => s.properties).filter((x) => x.status !== 'Archived').map((x) => x.id);
+  const allIds = useInv((s) => s.properties).map((x) => x.id);
   const stepper = onClose ? undefined : listNav(shownOrder.ids.length ? shownOrder.ids : allIds, (x) => x === id, (x) => nav(`/properties/${x}${loc.search}`));
   const [tab, setTab] = useTab<TabId>('overview');
   const [checks, setChecks] = useState(false);
@@ -473,7 +473,7 @@ function UnitsTab({ p, onImport }: { p: Property; onImport: () => void }) {
           <thead><tr className="text-left text-xs text-[#737373] border-b border-line"><th className="font-medium h-9 px-4">Room</th><th className="font-medium">Block · flat</th><th className="font-medium">Room type</th><th className="font-medium">Rent / {per(p) === 'wk' ? 'week' : 'month'}</th><th className="font-medium pr-4">Status</th></tr></thead>
           <tbody>{units.map((u) => (
             <tr key={u.id} className="border-b border-[#F5F5F5] last:border-0 h-10 hover:bg-[#FAFAFA] cursor-pointer" onClick={() => nav(`/properties/units?p=${p.id}&open=${encodeURIComponent(u.id)}`)}>
-              <td className="px-4 font-mono">{p.tenancies === false ? `B.${u.code.split('.')[0]}.${String(units.indexOf(u) + 1).padStart(2, '0')}` : u.code}</td><td className="text-[#737373]">{u.block} · {u.flat}</td><td>{u.type}</td>
+              <td className="px-4 font-mono">{u.code}</td><td className="text-[#737373]">{u.block} · {u.flat}</td><td>{u.type}</td>
               <td>{u.rent != null ? money(u.rent) : <span className="text-gray-400">No tenancy</span>}</td><td className="pr-4"><PropStatus s={u.status} /></td>
             </tr>
           ))}</tbody>
@@ -486,11 +486,11 @@ function UnitsTab({ p, onImport }: { p: Property; onImport: () => void }) {
 
 /* ---------------- E1: import rooms with bad rows ---------------- */
 const BAD_ROWS = [
-  { row: 14, room: 'B.1.14', problem: 'Room type “Ensuite sngl” doesn’t exist', fix: 'Use Ensuite single' },
-  { row: 31, room: 'B.2.07', problem: 'Room size is empty', fix: 'Room size is required on Room' },
-  { row: 58, room: 'B.2.07', problem: 'Same room code as row 31', fix: 'Room codes must be unique in a flat' },
-  { row: 102, room: 'C.4.12', problem: 'Block “C” isn’t in this property', fix: 'Use Main House or Fenwick Block' },
-  { row: 139, room: 'B.3.22', problem: 'Floor 9 is above the top floor', fix: 'Main House has 4 floors' },
+  { row: 14, room: '2.14.B', problem: 'Room type “Ensuite sngl” doesn’t exist', fix: 'Use Ensuite single' },
+  { row: 31, room: '3.7.B', problem: 'Room size is empty', fix: 'Room size is required on Room' },
+  { row: 58, room: '3.7.B', problem: 'Same room code as row 31', fix: 'Room codes must be unique in a flat' },
+  { row: 102, room: '5.12.C', problem: 'Block “C” isn’t in this property', fix: 'Use Main House or Fenwick Block' },
+  { row: 139, room: '4.22.B', problem: 'Floor 9 is above the top floor', fix: 'Main House has 4 floors' },
 ];
 function ImportRoomsSheet({ p, open, onClose }: { p: Property; open: boolean; onClose: () => void }) {
   const [stage, setStage] = useState<'pick' | 'check'>('pick');

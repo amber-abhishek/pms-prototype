@@ -7,12 +7,13 @@ import {
   Warning, WarningCircle, WebhooksLogo, type Icon,
 } from '../../components/icons';
 import { toast } from 'sonner';
-import { Button, DL, Input, Pill, Switch, Textarea, TitleH1, cx } from '../../components/ui';
+import { Button, DL, Input, PIN, Pill, Switch, Tabs, Textarea, TitleH1, cx } from '../../components/ui';
 import { BRAND, BrandTile } from '../../components/brandLogos';
 import { SharedBrand } from '../../components/SharedBrand';
 import { usePins } from '../../data/pins';
 import { useWorkspace, type Branding, type General, type Integration, type NotifRow, type Payments, type Term, type Year } from '../../data/workspace';
 import { Alert, Header, IconSelect, ODialog, RowMenu } from '../org/parts';
+import { EmailTemplatesSection } from './EmailTemplates';
 
 const TABS: { id: string; label: string; to: string; icon: Icon; external?: boolean }[] = [
   { id: 'general', label: 'General', to: '/settings', icon: Gear },
@@ -26,11 +27,12 @@ const TABS: { id: string; label: string; to: string; icon: Icon; external?: bool
 ];
 
 /* Settings page (Connect 2.0, 3095:22728): a stack of cards, each with a #FAFAFA header band. */
-function Layout({ tab, title, actions, children, wide }: { tab: string; title: string; actions?: ReactNode; children: ReactNode; wide?: boolean }) {
+function Layout({ tab, title, actions, children, wide, bar }: { tab: string; title: string; actions?: ReactNode; children: ReactNode; wide?: boolean; /** Folder tabs on the grey band under the intro, lined up with the centred column (as the Off-campus portal). */ bar?: ReactNode }) {
   const t = TABS.find((x) => x.id === tab)!;
   return (
     <>
       <Header icon={t.icon} crumbs={[{ label: 'Settings' }]} title={t.label}>{actions}</Header>
+      {bar && <div {...PIN} className="shrink-0 flex !pl-0"><div className="w-full max-w-[864px] mx-auto pl-5 pr-8 flex items-end">{bar}</div></div>}
       {/* The design's in-page tab rail is the sidebar panel's job in this shell, so it isn't repeated here. */}
       <div className="flex-1 min-h-0 flex">
         <div className="flex-1 overflow-auto">
@@ -631,9 +633,13 @@ export function SettingsEmails() {
   }));
   const up = (p: Partial<EmailFields>) => setD({ ...d, ...p });
   const c = branding.colour;
+  /* Two tabs (2026-12-02): who emails come from, and the booking emails themselves. ?tab= so the editor's crumb lands back on Templates. */
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'templates' ? 'templates' : 'sender';
+  const bar = <Tabs value={tab} onChange={(v) => setParams(v === 'sender' ? {} : { tab: v }, { replace: true })} tabs={[{ id: 'sender', label: 'Sender' }, { id: 'templates', label: 'Templates' }]} />;
   return (
-    <Layout wide tab="emails" title="Emails" actions={actions}>
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
+    <Layout wide tab="emails" title="Emails" actions={tab === 'sender' && actions} bar={bar}>
+      {tab === 'templates' ? <EmailTemplatesSection /> : <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
         {/* Fields in the same card as every other tab; logo and colour come from General. */}
         <Section title="Sender" sub="On every email residents get"><div className="space-y-4">
           <div><Lbl>Logo and brand colour</Lbl><SharedBrand linkLabel="Change in General" /></div>
@@ -652,7 +658,7 @@ export function SettingsEmails() {
             <div className="px-3.5 py-3 border-t border-[#F5F5F5] text-xs leading-4 text-[#737373] whitespace-pre-line">{d.footer.split('\n')[0]}</div>
           </div>
         </Section></div>
-      </div>
+      </div>}
       {dialogs}
     </Layout>
   );

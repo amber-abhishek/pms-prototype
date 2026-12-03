@@ -1,6 +1,6 @@
 import { FooterZone } from '../../components/headerCtx';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { SlidersHorizontal, CaretLeft, CaretRight, CaretUpDown, Check, Funnel, X, CheckCircle, RadioButton, Minus, MinusCircle, PauseCircle, PencilSimple, Plus, MagnifyingGlass, WarningCircle, XCircle, Archive, Bed, Buildings, Door, DoorOpen, House, Key, Stack, type Icon } from '../../components/icons';
+import { SlidersHorizontal, CaretLeft, CaretRight, CaretUpDown, Check, Funnel, X, CheckCircle, RadioButton, Minus, MinusCircle, PencilSimple, Plus, MagnifyingGlass, WarningCircle, XCircle, Archive, Bed, Buildings, Door, DoorOpen, House, Key, Stack, type Icon } from '../../components/icons';
 import { Avatar, Button, ConfirmFrame, IconTile as ToneTile, Pill, Status, avatarFx, cx, isConfirmTitle, noAutoFocus, toneFg } from '../../components/ui';
 import type { Tone } from '../../data/seed';
 import { Dialog, DialogBody, DialogCloseButton, DialogContent, DialogDescription, DialogFooter, DialogFrame, DialogTitle } from '../../components/shadcn/dialog';
@@ -19,7 +19,6 @@ export function PropStatus({ s }: { s: PStatus | UStatus | 'Running' | 'Queued' 
   if (s === 'Active' || s === 'Succeeded') return <Status s={s} tone="green" icon={CheckCircle} />;
   if (s === 'Inactive') return <Status s="Inactive" tone="grey" icon={MinusCircle} />;
   if (s === 'Archived') return <Status s="Archived" tone="red" icon={Archive} />;
-  if (s === 'Closed to allocations') return <Status s="Closed to allocations" tone="amber" icon={PauseCircle} />;
   if (s === 'Failed') return <Status s="Failed" tone="red" icon={XCircle} />;
   return <Status s={s} tone="blue" icon={RadioButton} />;
 }

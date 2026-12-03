@@ -591,7 +591,7 @@ function UnitsView({ props, tree = false }: { props: Property[]; /** V2: the lef
         <section className="flex-1 min-w-0 flex flex-col">
           {/* Heading band: the place as one 20px line, property · block · floor; the parts above the current level link back up. */}
           {/* Spaced as the page intros (Occupancy): 24px above (the tab band gives 16 of it) and below, 4px between title and sub line, controls on the sub line's baseline. */}
-          <div className="shrink-0 px-6 pt-6 pb-2 bg-[#F5F5F5] flex items-end gap-3">
+          <div className="shrink-0 px-6 pt-6 pb-2 bg-[#FAFAFA] flex items-end gap-3">
             {/* Headline with a sub line of plain facts (2026-11-26, asked for): how many units, where, how many active. */}
             <div className="min-w-0 flex-1">
               <h1 className="text-xl leading-7 font-medium text-[#0A0A0A] truncate">

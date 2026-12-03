@@ -235,7 +235,7 @@ function useFaultView(f: Fault) {
           : <Pill tone="blue" icon={SpinnerGap}>In progress</Pill>;
   const pills = <><PriorityPill p={f.priority} />{statusPill}<Pill tone="orange" outline>{f.category}</Pill></>;
   const sub = f.status === 'Fixed' && isRad
-    ? 'Ustinov College · Block C · C.2.14 · reported by Leo Grant in the resident portal on Mon 21 Sep, 08:12 · fixed in 19h, within the 24h deadline'
+    ? 'Ustinov College · Block C · 3.14.C · reported by Leo Grant in the resident portal on Mon 21 Sep, 08:12 · fixed in 19h, within the 24h deadline'
     : f.sub ?? `${f.where} · reported by ${f.reporter ?? 'a resident'} in the resident portal · ${f.status === 'Fixed' ? `fixed in ${f.fixedIn}` : f.status === 'Waiting on parts' ? 'waiting on parts' : `due in ${fmtSla(f.slaMins)}`}`;
 
   const overlays = (
@@ -285,7 +285,7 @@ function FaultSections({ f, v }: { f: Fault; v: FaultView }) {
       <Panel title="Details">
         <KV rows={[
           ['Category', isRad ? 'Heating · radiator' : f.category],
-          ['Room', isRad ? 'C.2.14 · Standard single' : f.rooms ? `Block C · ${f.rooms} rooms` : f.where.split(' · ')[1] ?? f.where],
+          ['Room', isRad ? '3.14.C · Standard single' : f.rooms ? `Block C · ${f.rooms} rooms` : f.where.split(' · ')[1] ?? f.where],
           ...(isRad ? [['Asset', <span><span className="font-mono text-xs">RAD-C214-01</span> · fitted 2019</span>], ['Last job here', 'MT-088 · bled radiator · Jan 2026']] as [string, ReactNode][] : []),
           ['Assigned', f.assignee ? <PersonName name={f.assignee}>{f.assignee === 'Dave Hughes' && <span className="text-[#737373] whitespace-nowrap">· in-house plumber</span>}</PersonName> : <span className="text-[#737373]">Nobody yet</span>],
         ]} />
@@ -416,7 +416,7 @@ function FaultPanelBody({ f, v, tab }: { f: Fault; v: FaultView; tab: 'overview'
     </SheetSection>
     <SheetSection title="Details" rows={[
       ['Category', isRad ? 'Heating · radiator' : f.category],
-      ['Room', isRad ? 'C.2.14 · Standard single' : f.rooms ? `Block C · ${f.rooms} rooms` : f.where.split(' · ')[1] ?? f.where],
+      ['Room', isRad ? '3.14.C · Standard single' : f.rooms ? `Block C · ${f.rooms} rooms` : f.where.split(' · ')[1] ?? f.where],
       ...(isRad ? [['Asset', 'RAD-C214-01 · fitted 2019'], ['Last job here', 'MT-088 · bled radiator · Jan 2026']] as [string, ReactNode][] : []),
       ['Report', f.report ?? `${f.title}. Please could someone take a look?`],
     ]} />

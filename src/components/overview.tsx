@@ -58,7 +58,7 @@ export function FolderTabs({ tabs }: { tabs: { to: string; label: string; count?
     return () => cancelAnimationFrame(f);
   }, [target]);
   return (
-    <nav aria-label="Sections" className="relative h-11 shrink-0 bg-[#F5F5F5]">
+    <nav aria-label="Sections" className="relative h-11 shrink-0 bg-[#FAFAFA]">
       <svg aria-hidden className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none">
         <g style={{ transform: `translateX(${x}px)` }} className="transition-transform duration-[350ms] ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none">
           <path d={`${TAB_PATH} L ${FAR} ${TAB_Y + 1} L ${-FAR} ${TAB_Y + 1} Z`} style={{ fill: 'hsl(var(--background))' }} />

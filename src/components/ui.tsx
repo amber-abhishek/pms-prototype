@@ -172,7 +172,7 @@ function TrailCrumbs({ title }: { title: string }) {
     ? <span key={i} data-trail className="contents"><CrumbLink c={{ label: s.title, onClick: () => { markIntent(i); navigate(s.path); } }} /></span>
     : null)}</>;
 }
-/** Amber Connect page header (Figma 3884:39809): 56px #F5F5F5 band with a bottom line; a home link and a divider, then
+/** Amber Connect page header (Figma 3884:39809): 56px band with a bottom line, #FAFAFA to match the sidebar (2026-12-03); a home link and a divider, then
  *  Geist Mono uppercase crumbs (#737373) and the current page in ink. Actions keep their own variants: bordered
  *  secondaries and one blue primary. */
 /* Figma 3884:39270 top bar: 56px #F5F5F5 band, 24/16 sides, 12px gap; no home button (2026-11-13), just
@@ -185,7 +185,7 @@ export function PageHeader({ title, crumbs, children, search, meta, introEnd, on
   const stops = useTrail((s) => s.stops);
   const { pathname } = useLocation();
   return (<>
-    <div data-page-head className="h-14 shrink-0 border-b border-[#E5E5E5] bg-[#F5F5F5] flex items-center gap-3 pl-6 pr-4">
+    <div data-page-head className="h-14 shrink-0 border-b border-[#E5E5E5] bg-[#FAFAFA] flex items-center gap-3 pl-6 pr-4">
       {/* Drill-in: a 28px back button first in the bar, split from the crumbs by a short rule. */}
       {onBack && <>
         <button type="button" aria-label={backLabel ? `Back to ${backLabel}` : 'Back'} title={backLabel ? `Back to ${backLabel}` : 'Back'} onClick={onBack}
@@ -450,7 +450,7 @@ export function PersonName({ name, size = 20, className, children }: { name: str
 }
 
 /* ---------- Filter tabs: segmented track, raised selected ---------- */
-export function Tabs<T extends string>({ value, onChange, tabs, variant = 'line' }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string; count?: number }[];
+export function Tabs<T extends string>({ value, onChange, tabs, variant = 'line' }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string; count?: number; icon?: Icon }[];
   /** `segmented`: the grey track with a raised white pick, for a secondary filter under a page's tab bar or a choice
    *  inside a form (Desktop / Mobile, 7 / 14 days). Page-level tabs stay `line`. */ variant?: 'line' | 'segmented' }) {
   /* shadcn Tabs (Radix): arrow keys move between tabs. Folder tabs (Connect 2.0 3095:25465, 2026-11-24): a #F5F5F5
@@ -463,8 +463,9 @@ export function Tabs<T extends string>({ value, onChange, tabs, variant = 'line'
     <UITabs value={value} onValueChange={(v) => onChange(v as T)}>
       <TabsList>
         {tabs.map((t) => (
-          <TabsTrigger key={t.id} value={t.id}>
-            {t.label}{t.count !== undefined && <span className="font-mono text-xs font-medium tabular-nums text-[#A3A3A3] group-data-[state=active]:text-[#737373]">{t.count.toLocaleString('en-GB')}</span>}
+          <TabsTrigger key={t.id} value={t.id} aria-label={t.icon ? t.label : undefined} title={t.icon ? t.label : undefined}>
+            {/* An icon tab shows only the icon; its label is the accessible name and tooltip (2026-12-03). */}
+            {t.icon ? <t.icon size={16} strokeWidth={1.75} /> : t.label}{t.count !== undefined && <span className="font-mono text-xs font-medium tabular-nums text-[#A3A3A3] group-data-[state=active]:text-[#737373]">{t.count.toLocaleString('en-GB')}</span>}
           </TabsTrigger>
         ))}
       </TabsList>
@@ -650,7 +651,7 @@ export function Pager({ pages, page, onPage }: { pages: number; page: number; on
     </nav>
   );
 }
-export type Col<T> = { key: string; label: ReactNode; render: (r: T) => ReactNode; className?: string };
+export type Col<T> = { key: string; label: ReactNode; render: (r: T) => ReactNode; className?: string; /** Hidden until turned on in the Columns menu. */ hide?: boolean };
 export function Table<T extends { id: string }>({ cols, rows, onRow, empty, after, pageSize = 25, selected, summary, card, footerRight, footer: showFooter = true, paginate = true, fill, sort, group, columns = true }: {
   /** false turns off the header's Columns button (reorder / show / hide), for small fixed tables. */ columns?: boolean;
   cols: Col<T>[]; rows: T[]; onRow?: (r: T) => void; empty?: ReactNode; pageSize?: number; selected?: string;

@@ -14,14 +14,14 @@ export const INTRO_ON = true;
 type Intro = { text: string; sub?: boolean; centred?: boolean | 'narrow'; /** A hairline under the intro, when a band (a warning) follows rather than a toolbar or table. */ rule?: boolean; /** An info icon after the title with this tooltip (2026-11-27). */ tip?: string };
 const INTROS: Record<string, Intro> = {
   '/properties': { text: 'Every property you manage, with its units, tags and occupancy for the coming year.', sub: true },
-  '/properties/occupancy': { text: 'Who is in each room and which beds are still free.' },
+  '/allocations/occupancy': { text: 'Who is in each room and which beds are still free.' },
   '/properties/layouts': { text: 'Layouts set the levels a property is built from, such as building, floor, flat and room.' },
   '/properties/custom-fields': { text: 'Extra details you record on properties, units and rooms, beyond the standard ones.' },
   '/properties/tags': { text: 'Labels for grouping and filtering properties, like catered or self-catered.' },
   '/properties/pricing': { text: 'Rent and fee rules that differ from a property’s standard prices.' },
   '/properties/imports': { text: 'Bring properties and units in from a spreadsheet or another system, and see past imports.' },
   '/allocations/applications': { text: 'Applications for the coming year, ready to review and allocate a room.', sub: true },
-  '/allocations/offers': { text: 'Room offers you have sent, and the students waiting for one.', sub: true },
+  '/allocations/offers': { text: 'Room offers you have sent, and what came of them.', sub: true },
   '/allocations/bookings': { text: 'Confirmed bookings, with the room, term and contract for each resident.', sub: true },
   '/allocations/cycles': { text: 'The terms students can book for, with their dates and when each one opens.', sub: true },
   '/residents': { text: 'Everyone living in your properties this year, with their room and contact details.' },
@@ -57,7 +57,7 @@ function find(path: string, search: string): Intro | undefined {
   if (INTROS[p]) return INTROS[p];
   /* All properties is the section root (/properties), so its record routes (/properties/col) share the prefix with
      sibling pages; Units has its own level heading and must not borrow the list intro. */
-  if (NO_INTRO.has(p)) return undefined;
+  if (NO_INTRO.has(p) || p.startsWith('/settings/emails/')) return undefined; /* the email editor is a full-page tool, not a record over the list */
   const base = Object.keys(INTROS).filter((k) => !k.includes('?') && p.startsWith(k + '/')).sort((a, b) => b.length - a.length)[0];
   return base ? INTROS[base] : undefined;
 }
@@ -98,12 +98,12 @@ export function PageIntro({ title, end }: { title: string; /** Controls level wi
   /* A centred intro is only as wide as its column, so the band's grey is a full-width row around it. It used to be a
      100vmax shadow, which painted over the sidebar whenever the page area did not clip it (2026-11-25). */
   if (intro.centred) return (
-    <div ref={ref} data-intro className={cx('shrink-0', toolbarNext === 'band' && 'bg-[#F5F5F5]')}>
+    <div ref={ref} data-intro className={cx('shrink-0', toolbarNext === 'band' && 'bg-[#FAFAFA]')}>
       <div className={cx('w-full mx-auto px-8 pt-8', intro.centred === 'narrow' ? 'max-w-[720px]' : 'max-w-[864px]')}>{body}</div>
     </div>
   );
   return (
-    <div ref={ref} data-intro className={cx('shrink-0 px-[var(--tx,24px)] pt-6', intro.rule ? 'pb-6 border-b border-[#E5E5E5]' : toolbarNext === 'band' ? 'bg-[#F5F5F5]' : toolbarNext ? 'pb-2' : 'pb-6')}>
+    <div ref={ref} data-intro className={cx('shrink-0 px-[var(--tx,24px)] pt-6', intro.rule ? 'pb-6 border-b border-[#E5E5E5]' : toolbarNext === 'band' ? 'bg-[#FAFAFA]' : toolbarNext ? 'pb-2' : 'pb-6')}>
       {body}
     </div>
   );

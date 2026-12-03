@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { NotFound } from './Misc';
 import { ImportsPage } from './inventory/Imports';
-import { OccupancyPage } from './inventory/Occupancy';
 import { PropertiesPage } from './inventory/Properties';
 import { PropertyDetail } from './inventory/PropertyDetail';
 import { RentFeesPage } from './inventory/RentFees';
@@ -29,7 +28,7 @@ export function InventoryRoutes() {
       {/* A property opens as a centred modal over the list, not a page. */}
       <Route path=":id" element={<PropertiesWith overlay="detail" />} />
       <Route path="units" element={<UnitsPage />} />
-      <Route path="occupancy" element={<OccupancyPage />} />
+      <Route path="occupancy" element={<Navigate to="/allocations/occupancy" replace />} />
       <Route path="layouts" element={<StructuresPage />} />
       <Route path="custom-fields" element={<CustomFieldsPage />} />
       <Route path="tags" element={<TagsPage />} />

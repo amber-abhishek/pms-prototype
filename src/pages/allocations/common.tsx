@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Illustration, artFor, type Illo } from '../../components/Illustration';
-import { ArrowDown, ArrowUp, Check as CheckMark, CheckCircle, Clock, EnvelopeSimple, FileText, Flag, Hourglass, House, MinusCircle, PaperPlaneTilt, PencilSimple, RadioButton, SlidersHorizontal, UserCheck, WarningCircle, XCircle, type Icon } from '../../components/icons';
+import { ArrowDown, ArrowUp, Check as CheckMark, CheckCircle, Clock, EnvelopeSimple, FileText, Hourglass, House, MinusCircle, PaperPlaneTilt, PencilSimple, RadioButton, SlidersHorizontal, UserCheck, WarningCircle, XCircle, type Icon } from '../../components/icons';
 import { Avatar, Button, Check, Empty, Pill, cx } from '../../components/ui';
 import { Popover, PopoverAnchor, PopoverContent } from '../../components/shadcn/popover';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/shadcn/table';
@@ -18,19 +18,19 @@ export function Person({ name, sub }: { name: string; sub?: ReactNode }) {
 
 /** Status pill with an icon chosen for this module's words. */
 const T: Record<string, [Tone, Icon]> = {
-  'In review': ['blue', Hourglass], Flagged: ['purple', Flag], Allocated: ['green', UserCheck], Waitlist: ['orange', Clock], Declined: ['grey', XCircle],
+  'In review': ['blue', Hourglass], Allocated: ['green', UserCheck], Declined: ['grey', XCircle],
   Accepted: ['green', CheckMark], Open: ['blue', EnvelopeSimple], 'Offer open': ['blue', EnvelopeSimple], Lapsed: ['grey', MinusCircle], 'Offer sent': ['blue', PaperPlaneTilt],
-  Signed: ['green', FileText], Sent: ['orange', PaperPlaneTilt], Draft: ['grey', PencilSimple], Cancelled: ['grey', XCircle], Conflict: ['red', WarningCircle],
+  Contracted: ['green', FileText], 'In residence': ['green', House], Signed: ['green', FileText], Sent: ['orange', PaperPlaneTilt], Draft: ['grey', PencilSimple], Cancelled: ['grey', XCircle], Conflict: ['red', WarningCircle],
   'Applications open': ['blue', RadioButton], 'In tenancy': ['green', House], 'Not open yet': ['purple', Clock], Active: ['green', CheckCircle],
 };
 export function St({ s }: { s: string }) {
   // Closed cycles and rejected applications: the grey pill.
-  if (s === 'Closed' || s === 'Rejected') return <Pill tone="grey">{s}</Pill>;
+  if (s === 'Closed' || s === 'Rejected' || s === 'Ended') return <Pill tone="grey">{s}</Pill>;
   const [tone, I] = T[s] ?? ['grey', MinusCircle];
   return <Pill tone={tone} icon={I}>{s}</Pill>;
 }
 
-/** Thin caption row above a table, left-aligned with the first column ("Applications here are left out of auto-allocate"). */
+/** Thin caption row above a table, left-aligned with the first column . */
 export const Caption = ({ children, left }: { children?: ReactNode; left?: ReactNode }) => (
   <div className="h-10 shrink-0 px-[calc(var(--gx,16px)+var(--cx,12px))] flex items-center gap-2 text-xs text-gray-500">{children}{left && <div className="ml-auto">{left}</div>}</div>
 );
@@ -120,7 +120,7 @@ export function Grid<T extends { id: string }>({ cols, rows, onRow, hidden = [],
       <TableHeader className="sticky top-0 z-[1]"><TableRow>{cs.map((c, i) => <TableHead key={c.key} aria-sort={sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined} className={cx(i === 0 && 'pl-[var(--cx,12px)]', i === cs.length - 1 && 'pr-[var(--cx,12px)]', c.className)}>{sort?.key === c.key ? <button type="button" onClick={sort.onToggle} className="inline-flex items-center gap-1 uppercase text-[#0A0A0A] font-medium">{c.label}{sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}</button> : c.label}</TableHead>)}</TableRow></TableHeader>
       <TableBody ref={bodyRef}>
         {items.map(({ row: r, motion }) => (
-          <TableRow key={r.id} {...rowAttrs(r.id, motion)} onClick={() => onRow?.(r)} data-state={selected === r.id ? 'selected' : undefined} className={cx(onRow && 'cursor-pointer hover:bg-subtle data-[state=selected]:hover:bg-[#F5F9FF]')}>
+          <TableRow key={r.id} {...rowAttrs(r.id, motion)} onClick={() => onRow?.(r)} data-state={selected === r.id ? 'selected' : undefined} className={cx(onRow ? 'cursor-pointer hover:bg-subtle data-[state=selected]:hover:bg-[#F5F9FF]' : 'hover:bg-transparent')}>
             {cs.map((c, i) => <TableCell key={c.key} className={cx(i === 0 && 'pl-[var(--cx,12px)]', i === cs.length - 1 && 'pr-[var(--cx,12px)]', i === cs.length - 1 && c.label === '' && 'row-act', c.className)}>{c.render(r)}</TableCell>)}
           </TableRow>
         ))}

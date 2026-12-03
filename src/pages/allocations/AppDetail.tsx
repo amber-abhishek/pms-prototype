@@ -9,7 +9,7 @@ import { St } from './common';
 import { LineTabs } from '../inventory/common';
 import { useAllocActions } from './actions';
 
-export const statusLabel: Record<App['status'], string> = { review: 'In review', manual: 'Flagged', allocated: 'Allocated', rejected: 'Rejected', waitlist: 'Waitlist', declined: 'Declined' };
+export const statusLabel: Record<App['status'], string> = { review: 'In review', allocated: 'Allocated', rejected: 'Ended', declined: 'Declined' };
 const ord = ['1st', '2nd', '3rd'];
 export type Pref = { rank: number; hall: string; room: string; sub: string; avail: number; weeks: number };
 
@@ -23,18 +23,22 @@ const stepFree = (a: App) => a.reqs.includes('Step-free access');
 export const bestPref = (ps: Pref[]) => ps.find((p) => p.avail > 0);
 export const ordinal = (n: number) => ord[n - 1] ?? `${n}th`;
 
+/* Requirements sits in Overview, not on a tab of its own (2026-12-03). */
 const DETAIL_TABS = ['Overview', 'Documents', 'Messages', 'Activity'] as const;
 type DetailTab = typeof DETAIL_TABS[number];
 /** The application (Figma "Side panel · Application" 4073:17179): hero with a status row, Overview / Documents / Messages /
  *  Activity tabs, and the action bar. Used as the split-view detail and inside the Application sheet. */
-export function AppDetail({ a, onAllocate, onReject, onAfter }: { a: App; onAllocate: (p: Pref) => void; onReject: () => void; onAfter: () => void }) {
+export function AppDetail({ a, onAllocate, onReject }: { a: App; onAllocate: (p: Pref) => void; onReject: () => void }) {
   const d = useAlloc();
   const act = useAllocActions();
   const ps = prefsOf(a, d);
   const best = bestPref(ps);
-  const canAct = a.status === 'review' || a.status === 'manual';
+  const canAct = a.status === 'review';
+  /* View offer opens this application's offer on the Offers page, on its own tab (Open, Accepted…). */
+  const offer = d.offers.find((o) => o.appId === a.id) ?? d.offers.find((o) => o.name === a.name);
+  const offerLink = offer ? `/allocations/offers?tab=${offer.status[0].toUpperCase()}${offer.status.slice(1)}&open=${offer.id}` : '/allocations/offers?tab=Open';
   const [tab, setTab] = useState<DetailTab>('Overview');
-  const allocateBest = () => (best ? onAllocate(best) : toast.error(`No free unit in any of ${firstName(a.name)}’s choices`, { description: 'Pick a unit from another property, or add them to the waitlist.' }));
+  const allocateBest = () => (best ? onAllocate(best) : toast.error(`No free unit in any of ${firstName(a.name)}’s choices`, { description: 'Pick a unit from another property.' }));
   /* Five tabs instead of one long scroll: the hero stays put, the tab's content scrolls under it. */
   return (
     <div className="flex-1 min-w-0 flex flex-col">
@@ -51,7 +55,8 @@ export function AppDetail({ a, onAllocate, onReject, onAfter }: { a: App; onAllo
           <AppNote a={a} />
           <Preferences ps={ps} />
           {canAct && best && <MatchingUnits a={a} best={best} onAllocate={onAllocate} />}
-          {(a.reqs.length > 0 || !!a.toCheck?.length || a.why === 'Under 18 at arrival') && <Requirements a={a} onVerify={(r) => act.verify(a, r)} />}
+          {/* Always shown, even with nothing requested (2026-12-03). */}
+          <Requirements a={a} onVerify={(r) => act.verify(a, r)} />
           <SheetSection title="Applicant" rows={[['Resident type', a.year], ['Residency', a.fee], ['Arrival', a.arrival], ['Email', <span className="break-all">{a.email}</span>], ['Guarantee', a.guarantee ? 'Guaranteed' : 'Not guaranteed']]} />
           <RoomAndContract a={a} />
         </>}
@@ -63,26 +68,24 @@ export function AppDetail({ a, onAllocate, onReject, onAfter }: { a: App; onAllo
         {canAct ? (
           <>
             {/* The two decisions on the right (Reject / Send offer); routing it is a quiet extra on the left. */}
-            {a.status === 'review'
-              ? <Button variant="ghost" icon={null} className="mr-auto" onClick={() => { act.manual(a); onAfter(); }}>Flag</Button>
-              : <Button variant="ghost" icon={null} className="mr-auto" onClick={() => act.toQueue(a)}>Back to To review</Button>}
+            <span className="flex-1" />
             <Button icon={null} onClick={onReject}>Reject</Button>
             <Button variant="primary" icon={null} onClick={allocateBest}>Send offer</Button>
           </>
         ) : a.status === 'allocated' ? (
           <>
             <span className="text-xs text-gray-500">Allocated {a.unit} · by {a.allocBy} on {a.allocOn}</span>
-            <div className="ml-auto"><Link to="/allocations/offers?tab=Open"><Button>View offer</Button></Link></div>
+            <div className="ml-auto"><Link to={offerLink}><Button>View offer</Button></Link></div>
           </>
         ) : a.status === 'rejected' ? (
           <>
-            <span className="text-xs text-gray-500">Rejected · {a.reason}</span>
+            <span className="text-xs text-gray-500">Ended · {a.reason}</span>
             <div className="ml-auto"><Button onClick={() => act.toQueue(a)}>Reopen</Button></div>
           </>
         ) : (
           <>
-            <span className="text-xs text-gray-500">{a.status === 'waitlist' ? 'On the waitlist · offered the next unit that frees up' : 'Declined the offer'}</span>
-            <div className="ml-auto"><Link to="/allocations/offers?tab=Waitlist"><Button>Open waitlist</Button></Link></div>
+            <span className="text-xs text-gray-500">Declined the offer</span>
+            <div className="ml-auto"><Link to={offerLink}><Button>View offer</Button></Link></div>
           </>
         )}
       </div></FooterZone.Provider>
@@ -95,14 +98,14 @@ function AppNote({ a }: { a: App }) {
   if (stepFree(a)) return <Callout icon={Wheelchair} title="Needs a ground-floor or lift-access room" sub="Verified by Disability Support, 20 Oct" />;
   if (a.tag === 'Eligibility') return <Callout icon={Warning} title="Failed the eligibility check" sub="Checked 27 Oct" />;
   if (a.toCheck?.length) return <Callout icon={FirstAid} title="Medical evidence to check" sub="GP note uploaded" />;
-  if (a.why) return <Callout icon={Warning} title={a.why} sub="Left out of auto-allocate" />;
+  if (a.why) return <Callout icon={Warning} title={a.why} />;
   return null;
 }
-function Callout({ icon: I, title, sub }: { icon: Icon; title: string; sub: string }) {
+function Callout({ icon: I, title, sub }: { icon: Icon; title: string; sub?: string }) {
   return (
-    <div className="rounded-lg border border-[#C47A00]/35 bg-white px-3.5 py-2.5 flex gap-2.5 mb-5">
-      <I size={16} className="shrink-0 mt-0.5 text-[#C47A00]" />
-      <div><div className="text-sm font-medium text-[#9A5B00]">{title}</div><div className="text-xs text-gray-500 mt-0.5">{sub}</div></div>
+    <div className={`rounded-lg border border-[#C47A00]/35 bg-white px-3.5 py-2.5 flex gap-2.5 mb-5 ${sub ? '' : 'items-center'}`}>
+      <I size={16} className={`shrink-0 text-[#C47A00] ${sub ? 'mt-0.5' : ''}`} />
+      <div><div className="text-sm font-medium text-[#9A5B00]">{title}</div>{sub && <div className="text-xs text-gray-500 mt-0.5">{sub}</div>}</div>
     </div>
   );
 }
@@ -219,7 +222,6 @@ function Activity({ a }: { a: App }) {
   const items: E[] = [
     ...(a.log ?? []).map((l) => ({ who: l.t.match(/\bby ([A-Z][a-z]+ [A-Z][a-z]+)/)?.[1] ?? 'System', t: l.t, when: l.when, sub: l.sub })),
     ...(a.opened ? [{ who: 'Arjun Mehta', t: 'Arjun Mehta opened the application', when: '27 Oct, 10:42' }] : []),
-    ...(a.tag ? [{ who: 'System', t: `Auto-allocate skipped ${firstName(a.name)}`, when: '22 Oct, 02:00', sub: a.tag === 'Requirements' ? 'Step-free requirement' : a.tag === 'Eligibility' ? 'Eligibility' : 'Flagged' }] : []),
     ...(stepFree(a) ? [{ who: 'Disability Support', t: 'Disability Support verified step-free access', when: '20 Oct, 15:18' }] : []),
     ...(a.reqs.includes('Medication fridge') ? [{ who: a.name, t: `${a.name} uploaded a GP note`, when: '19 Oct, 09:05' }] : []),
     { who: a.name, t: `${a.name} applied with ${a.prefs.length} ${a.prefs.length === 1 ? 'choice' : 'choices'}`, when: `${a.submitted}, 21:37` },

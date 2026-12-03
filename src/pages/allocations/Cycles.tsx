@@ -1,16 +1,17 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, CalendarCheck, CalendarDots, Plus, Warning } from '../../components/icons';
+import { Calendar, CalendarCheck, CalendarDots, DotsThree, Plus, Prohibit, Warning } from '../../components/icons';
 import { toast } from 'sonner';
-import { Button, Empty, Field, Input, PageHeader, SheetSection, StatStrip, Tabs, Toolbar } from '../../components/ui';
+import { Button, Field, Input, PageHeader, SheetSection, StatStrip, Tabs, Toolbar } from '../../components/ui';
 import { TODAY, appCounts, fmtN, offerCounts, useAlloc, type Cycle } from '../../data/allocations';
 import { useTab } from '../hooks';
-import { EmptyArea, Foot, Grid, Modal, Radio, St } from './common';
+import { EmptyArea, Grid, Modal, Radio, St } from './common';
 import { filterToCycle } from './Applications';
+import { Menu } from '../inventory/common';
 import { useAllocActions } from './actions';
 import { PanelModal } from '../inventory/common';
 
-type TabId = 'All' | 'Live' | 'Closed';
+type TabId = 'All' | 'Live'; // a term is live or it isn't: no Closed tab (2026-12-02)
 const label = (c: Cycle) => ({ open: 'Applications open', tenancy: 'In tenancy', closed: 'Closed', upcoming: 'Not open yet' }[c.status]);
 const isLive = (c: Cycle) => c.status !== 'closed';
 const CycleIcon = () => <span className="size-7 rounded-lg bg-[#F5F5F5] flex items-center justify-center text-gray-500"><CalendarDots size={14} /></span>;
@@ -18,8 +19,8 @@ const CycleIcon = () => <span className="size-7 rounded-lg bg-[#F5F5F5] flex ite
 export function Cycles() {
   const d = useAlloc();
   const nav = useNavigate();
-  const [raw, setTab] = useTab<TabId>('All');
-  const tab: TabId = raw === 'Live' || raw === 'Closed' ? raw : 'All';
+  const [raw, setTab] = useTab<TabId>('Live');
+  const tab: TabId = raw === 'All' ? raw : 'Live';
   /* ?new=1 (from the first-login overview's "Open a cycle") opens the new-cycle sheet straight away. */
   const [creating, setCreating] = useState(() => new URLSearchParams(window.location.hash.split('?')[1]).get('new') === '1');
   const [editing, setEditing] = useState<Cycle | null>(null);
@@ -27,7 +28,7 @@ export function Cycles() {
   /* The open cycle's counts come from its applications, the same numbers the Applications tabs and overview show. */
   const ac = appCounts(d);
   const cycles = d.cycles.map((c) => (c.status === 'open' ? { ...c, apps: ac.all, allocated: ac.allocated } : c));
-  const live = cycles.filter(isLive), closed = cycles.filter((c) => !isLive(c));
+  const live = cycles.filter(isLive);
   const bar = (c: Cycle) => (
     <div className="flex items-center gap-2.5">
       <div className="w-[120px] h-1.5 rounded-full bg-[#F5F5F5] overflow-hidden"><div className="h-full rounded-full" style={{ width: `${(c.allocated / c.beds) * 100}%`, background: c.status === 'open' || c.status === 'upcoming' ? '#2563EB' : c.status === 'tenancy' ? '#0B8A4C' : '#A3A3A3' }} /></div>
@@ -39,7 +40,7 @@ export function Cycles() {
       <PageHeader icon={CalendarDots} title="Terms" crumbs={['Allocations']}>{d.cycles.length > 0 && <Button variant="primary" icon={Plus} onClick={() => setCreating(true)}>New term</Button>}</PageHeader>
       {d.cycles.length > 0 && (
         <Toolbar>
-          <Tabs value={tab} onChange={setTab} tabs={[{ id: 'All', label: 'All', count: d.cycles.length }, { id: 'Live', label: 'Live', count: d.cycles.filter(isLive).length }, { id: 'Closed', label: 'Closed', count: d.cycles.filter((c) => !isLive(c)).length }]} />
+          <Tabs value={tab} onChange={setTab} tabs={[{ id: 'Live', label: 'Live', count: d.cycles.filter(isLive).length }, { id: 'All', label: 'All', count: d.cycles.length }]} />
         </Toolbar>
       )}
       {!d.cycles.length ? (
@@ -49,7 +50,7 @@ export function Cycles() {
       ) : tab === 'All' ? (
         <div className="flex-1 min-h-0 flex flex-col">
           <div className="flex-1 overflow-auto">
-            <Grid fill rows={cycles} onRow={(c) => setTab(isLive(c) ? 'Live' : 'Closed')} cols={[
+            <Grid fill rows={cycles} cols={[ /* read-only rows: no click (2026-12-02) */
               { key: 'n', label: 'Term', render: (c) => <span className="flex items-center gap-2.5"><CycleIcon /><span className="font-semibold">{c.name}</span></span> },
               { key: 'w', label: 'Window', render: (c) => <span className="text-gray-500">{c.opens} – {c.ends}</span> },
               { key: 'a', label: 'Applications', render: (c) => fmtN(c.apps) },
@@ -58,25 +59,12 @@ export function Cycles() {
             ]} />
           </div>
         </div>
-      ) : tab === 'Live' ? (
+      ) : (
         <div className="flex-1 overflow-auto px-[var(--tx,16px)] pt-4 pb-5 space-y-4">
           {live.map((c) => <LiveCard key={c.id} c={c} onEdit={() => setEditing(c)} onClose={() => setClosing(c)} onOpenApps={() => { filterToCycle(c.name); nav('/allocations/applications?tab=To%20review'); }} />)}
           {!live.length && <EmptyArea art="cycles" icon={CalendarCheck} title="No live term" sub="Create next year’s term to open applications."><Button icon={Plus} onClick={() => setCreating(true)}>New term</Button></EmptyArea>}
         </div>
-      ) : (
-        <div className="flex-1 min-h-0 flex flex-col">
-          <div className="flex-1 overflow-auto">
-            <Grid fill rows={closed} empty={<Empty art="cycles" title="No closed terms" sub="Terms move here once they close." />} cols={[
-              { key: 'n', label: 'Term', render: (c) => <span className="flex items-center gap-2.5"><CycleIcon /><span className="font-semibold">{c.name}</span></span> },
-              { key: 'w', label: 'Window', render: (c) => <span className="text-gray-500">{c.opens} – {c.ends}</span> },
-              { key: 'a', label: 'Applications', render: (c) => fmtN(c.apps) },
-              { key: 'b', label: 'Beds allocated', render: (c) => `${fmtN(c.allocated)} of ${fmtN(c.beds)}` },
-              { key: 'o', label: 'Occupancy', render: (c) => c.occupancy ?? `${((c.allocated / c.beds) * 100).toFixed(1)}%` },
-              { key: 'c', label: 'Closed', render: (c) => <span className="text-gray-500">{c.closedOn}</span> },
-            ]} />
-          </div>
-          <Foot>Closed terms are read-only · their bookings stay in residents’ history</Foot>
-        </div>
+
       )}
       {creating && <NewCycleSheet onClose={() => setCreating(false)} onCreated={() => { setCreating(false); setTab('Live'); }} />}
       {editing && <EditDates c={editing} onClose={() => setEditing(null)} />}
@@ -92,11 +80,11 @@ function LiveCard({ c, onEdit, onClose, onOpenApps }: { c: Cycle; onEdit: () => 
   const open = c.status === 'open', ten = c.status === 'tenancy';
   const tiles: [string, string, string?][] = open ? [
     ['Applications', fmtN(ac.all), `${ac.review} to review`], ['Allocated', fmtN(ac.allocated), `of ${fmtN(c.beds)} beds`], ['Offers open', fmtN(oc.open), '12 expire in 48h'],
-    ['Accepted', fmtN(c.accepted ?? 0), `£${fmtN((c.accepted ?? 0) * 250)} deposits`], ['Leases signed', fmtN(c.signed ?? 0), `${(c.accepted ?? 0) - (c.signed ?? 0)} waiting`],
+    ['Accepted', fmtN(c.accepted ?? 0), `£${fmtN((c.accepted ?? 0) * 250)} deposits`], ['In residence', '0', `from ${c.starts ?? '—'}`],
   ] : ten ? [
-    ['Applications', fmtN(c.apps), 'closed'], ['Allocated', fmtN(c.allocated), `of ${fmtN(c.beds)} beds`], ['Offers open', '0'], ['Accepted', fmtN(c.accepted ?? 0)], ['Leases signed', fmtN(c.signed ?? 0), '25 ended early'],
+    ['Applications', fmtN(c.apps), 'closed'], ['Allocated', fmtN(c.allocated), `of ${fmtN(c.beds)} beds`], ['Offers open', '0'], ['Accepted', fmtN(c.accepted ?? 0)], ['In residence', fmtN(c.inResidence ?? 0), '25 ended early'],
   ] : [
-    ['Applications', '0', `form opens ${c.opens}`], ['Allocated', '0', `of ${fmtN(c.beds)} beds`], ['Offers open', '0', `from ${c.offersFrom}`], ['Accepted', '0'], ['Leases signed', '0'],
+    ['Applications', '0', `form opens ${c.opens}`], ['Allocated', '0', `of ${fmtN(c.beds)} beds`], ['Offers open', '0', `from ${c.offersFrom}`], ['Accepted', '0'], ['In residence', '0'],
   ];
   const dates: [string, string][] = ten ? [['Tenancies end', '9 Sep 2027'], ['Closes', '30 Sep 2027']] : [['Applications close', c.closes ?? '—'], ['Tenancies start', c.starts ?? '—']];
   return (
@@ -108,9 +96,10 @@ function LiveCard({ c, onEdit, onClose, onOpenApps }: { c: Cycle; onEdit: () => 
           <div className="text-xs text-gray-500 mt-0.5">{c.opens} – {c.ends} · {ten ? 'residents in their rooms' : c.from ? `duplicated from ${c.from}` : 'set up by hand'}</div>
         </div>
         <div className="flex gap-2">
-          {open && <Button size="sm" variant="ghost" onClick={onClose}>Close term</Button>}
-          {!ten && <Button size="sm" variant="ghost" icon={Calendar} onClick={onEdit}>Edit dates</Button>}
-          {ten ? <Button size="sm" onClick={() => nav('/allocations/bookings')}>Open bookings</Button> : <Button size="sm" onClick={onOpenApps}>Open applications</Button>}
+          {ten ? <Button onClick={() => nav('/allocations/bookings')}>Open bookings</Button> : <Button onClick={onOpenApps}>Open applications</Button>}
+          {/* Edit dates and Close term sit in a ⋯ menu (2026-12-02), the bordered button tables use. */}
+          {!ten && <Menu width={168} trigger={() => <button type="button" aria-label={`More for ${c.name}`} className="size-8 rounded-lg border border-[#E5E5E5] bg-white hover:bg-[#F5F5F5] inline-flex items-center justify-center text-[#404040]"><DotsThree size={16} strokeWidth={1.75} /></button>}
+            items={[{ label: 'Edit dates', icon: Calendar, onClick: onEdit }, ...(open ? ['sep' as const, { label: 'Close term', icon: Prohibit, danger: true, onClick: onClose }] : [])]} />}
         </div>
       </div>
       <StatStrip className="mt-4" items={tiles.map(([k, v, s]) => ({ label: k, value: v, sub: s }))} />
@@ -207,7 +196,7 @@ function CloseCycle({ c, onClose }: { c: Cycle; onClose: () => void }) {
   const d = useAlloc();
   const { withUndo } = useAllocActions();
   const left = d.apps.filter((a) => a.status === 'review' && a.cycle === c.name);
-  const [choice, setChoice] = useState<'wait' | 'decline' | 'keep'>('wait');
+  const [choice, setChoice] = useState<'decline' | 'keep'>('decline');
   const busy = useRef(false);
   const close = () => {
     if (choice === 'keep') return onClose();
@@ -216,10 +205,9 @@ function CloseCycle({ c, onClose }: { c: Cycle; onClose: () => void }) {
     const ids = new Set(left.map((a) => a.id));
     d.up((x) => ({
       cycles: x.cycles.map((y) => (y.id === c.id ? { ...y, status: 'closed', closedOn: `${TODAY} 2026`, occupancy: `${((y.allocated / y.beds) * 100).toFixed(1)}%` } : y)),
-      apps: x.apps.map((a) => (ids.has(a.id) ? (choice === 'wait' ? { ...a, status: 'waitlist' as const } : { ...a, status: 'rejected' as const, reason: 'Term closed · standard email', rejBy: 'Arjun Mehta', rejOn: TODAY, emailed: true }) : a)),
-      waitlist: choice === 'wait' ? [...x.waitlist, ...left.map((a) => ({ id: `w${Date.now()}${a.ref}`, name: a.name, appId: a.id, hall: a.hall, room: a.room, note: `Term ${c.name} closed`, joined: TODAY }))] : x.waitlist,
+      apps: x.apps.map((a) => (ids.has(a.id) ? { ...a, status: 'rejected' as const, reason: 'Term closed · standard email', rejBy: 'Arjun Mehta', rejOn: TODAY, emailed: true } : a)),
     }));
-    toast.success(`Term closed · ${left.length} residents ${choice === 'wait' ? 'moved to the waitlist' : 'declined'} and emailed`, { action: undo });
+    toast.success(`Term closed · ${left.length} residents declined and emailed`, { action: undo });
     onClose();
   };
   if (!left.length) {
@@ -231,9 +219,8 @@ function CloseCycle({ c, onClose }: { c: Cycle; onClose: () => void }) {
   }
   return (
     <Modal open onClose={onClose} tone="amber" icon={Warning} title={`${left.length} applications aren’t reviewed`} sub={`Closing the ${c.name} term stops new offers.`}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant={choice === 'decline' ? 'danger' : 'primary'} icon={null} onClick={close}>{choice === 'wait' ? `Close and waitlist ${left.length}` : choice === 'decline' ? `Close and decline ${left.length}` : 'Keep it open'}</Button></>}>
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant={choice === 'decline' ? 'danger' : 'primary'} icon={null} onClick={close}>{choice === 'decline' ? `Close and decline ${left.length}` : 'Keep it open'}</Button></>}>
       <div className="space-y-2">
-      <Radio checked={choice === 'wait'} onChange={() => setChoice('wait')} title="Move them to the waitlist" sub="In the order they applied; they get an email saying so." />
       <Radio checked={choice === 'decline'} onChange={() => setChoice('decline')} title="Decline with the standard email" sub="They can apply to off-campus housing from the resident site." />
       <Radio checked={choice === 'keep'} onChange={() => setChoice('keep')} title="Keep the term open" sub="Review them first." />
       </div>

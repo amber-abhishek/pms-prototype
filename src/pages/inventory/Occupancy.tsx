@@ -55,20 +55,20 @@ const bandOf = (h: Hall) => { const o = occOf(h); return o < 0.95 ? BANDS[0] : o
 const NEEDS = ['Vacant', 'Blocked', 'Arriving'] as const;
 const needsOf = (h: Hall) => [h.vacant > 0 && NEEDS[0], h.blocked > 0 && NEEDS[1], h.arriving > 0 && NEEDS[2]].filter(Boolean) as string[];
 
-const FLOORS = [['Ground', 'G'], ['First', 'F'], ['Second', 'S']] as const;
+const FLOORS = [['Ground', '1'], ['First', '2'], ['Second', '3']] as const;
 const r = (floor: string, code: string, st: St, who?: string): Room => ({ floor, code, st, who });
 
 /* Ustinov · Block G, exactly as the frame shows it. */
 const BLOCK_G: Room[] = [
-  r('Ground', 'G.01.A', 'in', 'R. Gupta'), r('Ground', 'G.01.B', 'in', 'B. Lewis'), r('Ground', 'G.02.A', 'arriving', 'K. Novak'), r('Ground', 'G.02.B', 'arriving', 'N. Haddad'),
-  r('Ground', 'G.03.A', 'in', 'M. Rossi'), r('Ground', 'G.03.B', 'vacant'), r('Ground', 'G.04.A', 'arriving', 'A. Rahman'), r('Ground', 'G.04.B', 'arriving', 'D. Evans'),
-  r('Ground', 'G.05.A', 'blocked'), r('Ground', 'G.05.B', 'in', 'H. Ali'),
-  r('First', 'F.01.A', 'in', 'D. Evans'), r('First', 'F.01.B', 'arriving', 'T. Kim'), r('First', 'F.02.A', 'in', 'H. Ali'), r('First', 'F.02.B', 'in', 'I. Moreau'),
-  r('First', 'F.03.A', 'held'), r('First', 'F.03.B', 'in', 'R. Gupta'), r('First', 'F.04.A', 'arriving', 'B. Lewis'), r('First', 'F.04.B', 'vacant'),
-  r('First', 'F.05.A', 'in', 'N. Haddad'), r('First', 'F.05.B', 'in', 'M. Rossi'),
-  r('Second', 'S.01.A', 'arriving', 'R. Gupta'), r('Second', 'S.01.B', 'in', 'B. Lewis'), r('Second', 'S.02.A', 'in', 'K. Novak'), r('Second', 'S.02.B', 'vacant'),
-  r('Second', 'S.03.A', 'in', 'M. Rossi'), r('Second', 'S.03.B', 'in', 'F. Silva'), r('Second', 'S.04.A', 'arriving', 'L. Chen'), r('Second', 'S.04.B', 'in', 'D. Evans'),
-  r('Second', 'S.05.A', 'in', 'T. Kim'), r('Second', 'S.05.B', 'arriving', 'H. Ali'),
+  r('Ground', '1.1.A', 'in', 'R. Gupta'), r('Ground', '1.1.B', 'in', 'B. Lewis'), r('Ground', '1.2.A', 'arriving', 'K. Novak'), r('Ground', '1.2.B', 'arriving', 'N. Haddad'),
+  r('Ground', '1.3.A', 'in', 'M. Rossi'), r('Ground', '1.3.B', 'vacant'), r('Ground', '1.4.A', 'arriving', 'A. Rahman'), r('Ground', '1.4.B', 'arriving', 'D. Evans'),
+  r('Ground', '1.5.A', 'blocked'), r('Ground', '1.5.B', 'in', 'H. Ali'),
+  r('First', '2.1.A', 'in', 'D. Evans'), r('First', '2.1.B', 'arriving', 'T. Kim'), r('First', '2.2.A', 'in', 'H. Ali'), r('First', '2.2.B', 'in', 'I. Moreau'),
+  r('First', '2.3.A', 'held'), r('First', '2.3.B', 'in', 'R. Gupta'), r('First', '2.4.A', 'arriving', 'B. Lewis'), r('First', '2.4.B', 'vacant'),
+  r('First', '2.5.A', 'in', 'N. Haddad'), r('First', '2.5.B', 'in', 'M. Rossi'),
+  r('Second', '3.1.A', 'arriving', 'R. Gupta'), r('Second', '3.1.B', 'in', 'B. Lewis'), r('Second', '3.2.A', 'in', 'K. Novak'), r('Second', '3.2.B', 'vacant'),
+  r('Second', '3.3.A', 'in', 'M. Rossi'), r('Second', '3.3.B', 'in', 'F. Silva'), r('Second', '3.4.A', 'arriving', 'L. Chen'), r('Second', '3.4.B', 'in', 'D. Evans'),
+  r('Second', '3.5.A', 'in', 'T. Kim'), r('Second', '3.5.B', 'arriving', 'H. Ali'),
 ];
 const NAMES = ['R. Gupta', 'B. Lewis', 'K. Novak', 'N. Haddad', 'M. Rossi', 'A. Rahman', 'D. Evans', 'H. Ali', 'T. Kim', 'I. Moreau', 'F. Silva', 'L. Chen', 'S. Patel', 'O. Wright', 'E. Morgan'];
 
@@ -79,7 +79,8 @@ function roomsFor(h: Hall, block: string): Room[] {
   return FLOORS.flatMap(([floor, p], fi) => Array.from({ length: 10 }, (_, i) => {
     const n = (seed + fi * 31 + i * 17) % 100;
     const st: St = n < 3 ? 'blocked' : n < 9 ? 'vacant' : n < 12 ? 'held' : n < 12 + Math.round((h.arriving / h.beds) * 100) ? 'arriving' : 'in';
-    const code = `${p}.${String(Math.floor(i / 2) + 1).padStart(2, '0')}.${i % 2 ? 'B' : 'A'}`;
+    /* Unit codes as Properties names them: floor.flat.letter (2026-12-03). */
+    const code = `${p}.${Math.floor(i / 2) + 1}.${i % 2 ? 'B' : 'A'}`;
     return r(floor, code, st, st === 'in' || st === 'arriving' ? NAMES[(seed + fi * 7 + i) % NAMES.length] : undefined);
   }));
 }
@@ -102,7 +103,7 @@ function summary(rooms: Room[]) {
 }
 
 /* Properties is the section here, not a parent page (Occupancy is not inside the properties list), so it is plain text. */
-const SECTION = { label: 'Properties', plain: true };
+const SECTION = { label: 'Allocations', plain: true };
 
 /* Date range presets. Today is the real date; academic years run 1 Sep to 31 Aug. */
 const NOW = new Date();

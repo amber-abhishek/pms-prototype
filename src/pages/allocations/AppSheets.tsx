@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { CalendarX, MagicWand, WarningCircle, XCircle } from '../../components/icons';
-import { Button, Field, Input, Note, Pill, SheetFacts, SheetRow, SheetSection, Switch, Tabs, cx } from '../../components/ui';
-import { available, firstName, hallFull, unitsFor, useAlloc, type App } from '../../data/allocations';
+import { useRef, useState } from 'react';
+import { CalendarX, WarningCircle, XCircle } from '../../components/icons';
+import { Button, Field, Input, Note, Pill, SheetRow, SheetSection, Switch, Tabs, cx } from '../../components/ui';
+import { firstName, hallFull, unitsFor, useAlloc, type App } from '../../data/allocations';
 import { Modal, Radio } from './common';
 import { PanelModal } from '../inventory/common';
 import { useAllocActions } from './actions';
@@ -41,13 +41,10 @@ export function AllocateSheet({ a, pref, onClose, onDone }: { a: App; pref: Pref
       right={units.length ? <>
         <Button onClick={onClose}>Cancel</Button>
         <Button variant="primary" icon={null} disabled={!u || needReason} onClick={submit}>{taken ? `Allocate ${sel}` : email ? 'Allocate & send offer' : 'Allocate'}</Button>
-      </> : <>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="primary" icon={null} onClick={() => { act.waitlist(a, pref.hall, pref.room); onDone(); }}>Add to waitlist</Button>
-      </>}>
+      </> : <Button onClick={onClose}>Close</Button>}>
       {!units.length ? (
         <Note tone="amber" icon={WarningCircle} title={`${hallFull[pref.hall]} has no free ${pref.room.toLowerCase()}`}>
-          Add {firstName(a.name)} to the waitlist, or pick another property.
+          Pick another of {firstName(a.name)}’s choices, or another property.
         </Note>
       ) : (
         <>
@@ -128,34 +125,4 @@ export function RejectDialog({ a, onClose, onDone }: { a: App; onClose: () => vo
   );
 }
 
-/** Auto-allocate…: places every unflagged application that has a free unit in one of its choices. */
-export function AutoAllocateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const d = useAlloc();
-  const act = useAllocActions();
-  const [days, setDays] = useState<(typeof DAYS)[number]>('5 days');
-  const [email, setEmail] = useState(true);
-  const busy = useRef(false);
-  /* Re-arm only when the dialog opens again, so a double click can't run a second, empty pass. */
-  useEffect(() => { if (open) busy.current = false; }, [open]);
-  if (!open) return null;
-  const queue = d.apps.filter((a) => a.status === 'review' && a.cycle === '2027/28'); // the dialog is for 2027/28 only
-  const flagged = queue.filter((a) => a.tag || a.reqs.length);
-  const free = queue.filter((a) => !a.tag && !a.reqs.length && a.prefs.some(([h, r]) => available(d, h, r) > 0));
-  const none = queue.length - flagged.length - free.length;
-  return (
-    <Modal open onClose={onClose} tone="blue" icon={MagicWand} title="Auto-allocate 2027/28" width={520}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={MagicWand} disabled={!free.length} onClick={() => {
-        if (busy.current) return; busy.current = true;
-        act.autoAllocate(+days[0], email); onClose();
-      }}>Auto-allocate {free.length}</Button></>}>
-      {/* Panel language: the key-facts box (mono caps labels, toned figures), then the choices as rows in a section card. */}
-      <SheetFacts big facts={[['Ready', free.length, 'green'], ['Need a person', flagged.length, flagged.length ? 'amber' : undefined], ['No free unit', none]]} />
-      <div className="mt-3">
-        <SheetSection title="Offers">
-          <SheetRow title="Expire in" end={<Tabs variant="segmented" value={days} onChange={setDays} tabs={DAYS.map((x) => ({ id: x, label: x }))} />} />
-          <SheetRow title="Email the offers" sub="Template: Offer · standard" end={<Switch checked={email} onChange={setEmail} label="Email the offers" />} />
-        </SheetSection>
-      </div>
-    </Modal>
-  );
-}
+

@@ -10,7 +10,7 @@ const LAST = ['Morgan', 'Patel', 'Baker', 'Khan', 'Smith', 'Chen', 'Okafor', 'Wr
 const name = () => `${pick(FIRST)} ${pick(LAST)}`;
 const email = (n: string) => `${n.toLowerCase().replace(/[^a-z]+/g, '.')}@durham.ac.uk`;
 export const daysAgo = (d: number) => new Date(Date.UTC(2026, 8, 14) - d * 86400000).toISOString().slice(0, 10);
-const room = () => `${pick(['A', 'B', 'C'])}${int(1, 4)}-${String(int(1, 30)).padStart(2, '0')}`;
+const room = () => `${int(1, 4)}.${int(1, 8)}.${pick(['A', 'B', 'C', 'D'])}`;
 
 export type Tone = 'green' | 'blue' | 'amber' | 'orange' | 'red' | 'purple' | 'grey';
 
@@ -92,13 +92,13 @@ export function makeSeed() {
     return { id: `r${i}`, name: n, email: email(n), propertyId: pick(properties).id, room: room(), year: pick(['New', 'Returning', 'Returning', 'Long stay']), status: i % 9 === 0 ? 'Arriving' : i % 13 === 0 ? 'Leaving' : 'In residence' };
   });
   const maintenance: Maintenance[] = [
-    { id: 'm1', ref: 'MT-2214', title: 'Leaking radiator', propertyId: 'p1', room: 'C.2.14', priority: 'Urgent', status: 'Open', reported: daysAgo(0), assignee: null },
-    { id: 'm2', ref: 'MT-2210', title: 'No hot water in flat', propertyId: 'p2', room: 'B.1.03', priority: 'Urgent', status: 'In progress', reported: daysAgo(1), assignee: 'Tom Baker' },
+    { id: 'm1', ref: 'MT-2214', title: 'Leaking radiator', propertyId: 'p1', room: '3.14.C', priority: 'Urgent', status: 'Open', reported: daysAgo(0), assignee: null },
+    { id: 'm2', ref: 'MT-2210', title: 'No hot water in flat', propertyId: 'p2', room: '2.3.B', priority: 'Urgent', status: 'In progress', reported: daysAgo(1), assignee: 'Tom Baker' },
     { id: 'm3', ref: 'MT-2207', title: 'Broken window latch', propertyId: 'p4', room: 'Studio 118', priority: 'High', status: 'Open', reported: daysAgo(2), assignee: null },
     { id: 'm4', ref: 'MT-2201', title: 'Wi-Fi drops on floor 3', propertyId: 'p5', room: 'House 7', priority: 'High', status: 'In progress', reported: daysAgo(3), assignee: 'Aisha Khan' },
-    { id: 'm5', ref: 'MT-2198', title: 'Fridge not cooling', propertyId: 'p1', room: 'A.3.07', priority: 'Normal', status: 'Open', reported: daysAgo(3), assignee: null },
+    { id: 'm5', ref: 'MT-2198', title: 'Fridge not cooling', propertyId: 'p1', room: '4.7.A', priority: 'Normal', status: 'Open', reported: daysAgo(3), assignee: null },
     { id: 'm6', ref: 'MT-2190', title: 'Door card reader faulty', propertyId: 'p3', room: 'Main entrance', priority: 'High', status: 'Open', reported: daysAgo(4), assignee: null },
-    { id: 'm7', ref: 'MT-2184', title: 'Mould in shower', propertyId: 'p2', room: 'C.2.22', priority: 'Normal', status: 'Resolved', reported: daysAgo(6), assignee: 'Grace Evans' },
+    { id: 'm7', ref: 'MT-2184', title: 'Mould in shower', propertyId: 'p2', room: '3.22.C', priority: 'Normal', status: 'Resolved', reported: daysAgo(6), assignee: 'Grace Evans' },
     ...Array.from({ length: 10 }, (_, i): Maintenance => ({ id: `m${8 + i}`, ref: `MT-${2170 - i}`, title: pick(['Light fitting out', 'Blocked sink', 'Desk chair broken', 'Heater noisy', 'Smoke alarm beeping', 'Wardrobe door off']), propertyId: pick(properties).id, room: room(), priority: pick(['High', 'Normal', 'Normal'] as const), status: i < 4 ? 'Open' : pick(['In progress', 'Resolved', 'Resolved'] as const), reported: daysAgo(int(5, 20)), assignee: pick([null, 'Tom Baker', 'Grace Evans']) })),
   ];
   const requests: ResRequest[] = [
@@ -144,7 +144,7 @@ export function makeSeed() {
     return { id: `e${i}`, student: n, email: email(n), listingId: l.id, received: at, status: st, thread };
   });
   const tasks: Task[] = [
-    { id: 't1', icon: 'alert', title: 'Leaking radiator, Ustinov C.2.14', sub: 'Urgent · reported 2h ago · no one assigned', badge: { label: 'Overdue', tone: 'red' }, to: '/residents/maintenance?open=m1', done: false },
+    { id: 't1', icon: 'alert', title: 'Leaking radiator, Ustinov 3.14.C', sub: 'Urgent · reported 2h ago · no one assigned', badge: { label: 'Overdue', tone: 'red' }, to: '/residents/maintenance?open=m1', done: false },
     { id: 't2', icon: 'swap', title: 'Room swap: Ella Morgan ↔ Josh Patel', sub: 'Collingwood · both residents agreed', badge: { label: 'Due today', tone: 'orange' }, to: '/residents/requests?open=rq1', done: false },
     { id: 't3', icon: 'lease', title: '14 leases not signed', sub: 'Move-in on Saturday · lease needed to collect keys', badge: { label: '5 days', tone: 'amber' }, to: '/allocations/bookings?tab=Awaiting%20signature', done: false },
     { id: 't4', icon: 'inbox', title: '31 applications waiting more than 5 days', sub: '2027/28 · To review', badge: { label: 'Behind', tone: 'orange' }, to: '/allocations/applications?tab=New', done: false },

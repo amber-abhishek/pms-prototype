@@ -302,7 +302,8 @@ function ModulePages({ mod, counts }: { mod: Module; counts: NavCounts }) {
   return (
     /* Folds its height (and fades) with the sidebar's width, so the rows below slide up instead of jumping (2026-11-28). */
     <div className="shrink-0 grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)] group-data-[closing=true]/side:grid-rows-[0fr] group-data-[closing=true]/side:opacity-0">
-    <div className="min-h-0 overflow-hidden">
+    {/* 4px of room each side so the clip (needed for the fold) never shaves a row's border or shadow while it animates. */}
+    <div className="min-h-0 overflow-hidden -mx-1 px-1">
     {/* Figma "Sub · Inventory": 24px indent, 2px top / 6px bottom, 2px gap; the 1px #E5E5E5 rail sits 15px in, under the module icon. */}
     <div className="relative pl-6 pt-0.5 pb-1.5 flex flex-col gap-0.5 before:absolute before:left-[15px] before:top-0.5 before:bottom-1.5 before:w-px before:bg-[#E5E5E5]">
       {mod.sections.map((s, i) => s.pinned ? <PinnedSection key={i} counts={counts} /> : (

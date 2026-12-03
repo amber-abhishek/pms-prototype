@@ -11,7 +11,7 @@ import { ColumnsIcon, DotsSixVertical, Eye, EyeSlash, SlidersHorizontal } from '
    Where (2026-11-27): a "Columns" button at the end of the page's toolbar, beside the filters, as on Units. A table
    with no toolbar above it (a card in Settings) keeps the small icon in its last header cell. */
 
-type C = { key: string; label: ReactNode };
+type C = { key: string; label: ReactNode; /** Starts hidden; the Columns menu can show it. */ hide?: boolean };
 type Saved = { order: string[]; hidden: string[] };
 
 /** A header's visible words: a sortable header is a button around its label, so read the text out of the element. */
@@ -44,7 +44,7 @@ export function useColumns<T extends C>(cols: T[], enabled: boolean, /** Put the
   if (forId !== id) { setForId(id); setSaved(enabled ? read(id) : null); }
   const { lead, mid, tail } = parts(cols);
   const order = saved ? [...saved.order.filter((k) => mid.some((c) => c.key === k)), ...mid.map((c) => c.key).filter((k) => !saved.order.includes(k))] : mid.map((c) => c.key);
-  const hidden = saved?.hidden.filter((k) => mid.some((c) => c.key === k)) ?? [];
+  const hidden = saved ? saved.hidden.filter((k) => mid.some((c) => c.key === k)) : mid.filter((c) => c.hide).map((c) => c.key);
   const midOrdered = order.map((k) => mid.find((c) => c.key === k)!);
   const visible = [...lead, ...midOrdered.filter((c) => !hidden.includes(c.key)), ...tail];
   const save = (v: Saved | null) => { setSaved(v); write(id, v); };

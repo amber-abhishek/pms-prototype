@@ -4,7 +4,7 @@ import type { Tone } from './seed';
 import { renameFrom } from './rename';
 
 /* ---------------- Types ---------------- */
-export type PStatus = 'Active' | 'Inactive' | 'Draft' | 'Closed to allocations' | 'Archived';
+export type PStatus = 'Active' | 'Inactive' | 'Draft' | 'Archived';
 export type UStatus = 'Active' | 'Draft' | 'Inactive' | 'Archived';
 export type Tag = { label: string; tone: Tone };
 export type Block = { name: string; floors: number; flats: number; rooms: number; roomType: string; size?: number };
@@ -344,7 +344,7 @@ export function flatsOf(p: Property, bi: number, floor: number, edits: Record<st
   {
     const per = Math.max(1, Math.min(p.structure === 'House' ? Infinity : FLAT_MAX, Math.ceil(b.rooms / (b.floors * b.flats))));
     const built = p.build ? p.build.done : Infinity;
-    const st: UStatus = p.status === 'Active' || p.status === 'Closed to allocations' ? 'Active' : p.status === 'Inactive' ? 'Inactive' : 'Draft';
+    const st: UStatus = p.status === 'Active' ? 'Active' : p.status === 'Inactive' ? 'Inactive' : 'Draft';
     const priorRooms = p.blocks.slice(0, bi).reduce((a, x) => a + x.rooms, 0);
     flats = Array.from({ length: b.flats }, (_, fi) => {
       const units: Unit[] = [];
@@ -450,7 +450,8 @@ export const useInv = create<InvState>()(
       editUnit: (id, e) => set((st) => ({ unitEdits: { ...st.unitEdits, [id]: { ...st.unitEdits[id], ...e } } })),
     }),
     { name: 'pms-inventory', storage: createJSONStorage(() => sessionStorage), version: 7, migrate: (st, v) => (v < 7 ? {} /* v5: real Durham seed (2026-11-27); v6: The Bailey's five colleges (2026-11-29); v7: custom fields filled (2026-11-30) */ : termlyToWeekly(renameFrom(4)(st, v))),
-      /* A tab saved before flats were capped at 4 units gets its blocks re-split on load; edits are kept. */
-      merge: (saved, cur) => { const m = { ...cur, ...(saved as Partial<InvState>) }; return { ...m, properties: m.properties.map(fitFlats) }; } },
+      /* A tab saved before flats were capped at 4 units gets its blocks re-split on load; edits are kept.
+         The retired "Closed to allocations" status (2026-12-02) loads as Archived. */
+      merge: (saved, cur) => { const m = { ...cur, ...(saved as Partial<InvState>) }; return { ...m, properties: m.properties.map((p) => fitFlats((p.status as string) === 'Closed to allocations' ? { ...p, status: 'Archived' } : p)) }; } },
   ),
 );

@@ -1,9 +1,9 @@
 import {
   LayoutDashboard, CircleCheck, Inbox, Wrench, UserCheck, Building, Grid3x3, ChartColumn, Network, TextCursorInput, Wallet,
-  FileText, Send, CalendarCheck, Users, ArrowsLeftRight, Megaphone, House, MessageSquare, Settings,
-  Globe, Monitor, Landmark, MapPin, Shield, Mail, Bell, Plug, Palette, Tag,
-  Warehouse, Gauge, Library, CalendarClock, Repeat, BedDouble, BookUser, ScrollText, Settings2, AppWindow, ChartLine, FileArrowUp,
-  CalendarBlank, SlidersHorizontal, CreditCard, Stack, ShareNetwork, type Icon,
+  Send, CalendarCheck, Users, ArrowsLeftRight, Megaphone, House, MessageSquare, Settings,
+  Globe, Monitor, Landmark, MapPin, Shield, Mail, Bell, Plug, Tag,
+  Warehouse, Gauge, Library, CalendarClock, Repeat, BedDouble, BookUser, ScrollText, History, AppWindow, ChartLine, FileArrowUp,
+  CalendarBlank, SlidersHorizontal, CreditCard, Stack, ShareNetwork, ClipboardText, type Icon,
 } from './components/icons';
 import type { Role } from './data/store';
 import { useHome, myOpenCount } from './data/home';
@@ -28,7 +28,6 @@ export function useNavCounts() {
     tasks: myOpenCount(tasks),
     properties: props,
     toReview: appCounts(alloc).review,
-    manual: appCounts(alloc).manual,
     offers: offerCounts(alloc).open,
     maintenance: faults.filter((f) => f.status !== 'Fixed').length,
     requests: requests.filter((r) => r.status === 'Open').length,
@@ -72,7 +71,6 @@ export const modules: Module[] = [
       { items: [
         { label: 'All properties', to: '/properties', icon: Building, count: (c) => c.properties, total: true },
         { label: 'Units', to: '/properties/units', icon: Grid3x3 },
-        { label: 'Occupancy', to: '/properties/occupancy', icon: Gauge },
       ] },
       { label: 'Setup', items: [
         { label: 'Property layouts', to: '/properties/layouts', icon: Stack },
@@ -84,11 +82,13 @@ export const modules: Module[] = [
     ],
   },
   {
-    id: 'allocations', label: 'Allocations', icon: CalendarCheck, home: '/allocations/applications', group: 'modules', roles: ['admin'], subtitle: 'BMS',
+    id: 'allocations', label: 'Allocations', icon: CalendarCheck, home: '/allocations/occupancy', group: 'modules', roles: ['admin'], subtitle: 'BMS',
     match: starts('/allocations'),
     sections: [{ items: [
+      /* Occupancy moved here from Properties and leads the module (2026-12-02). */
+      { label: 'Occupancy', to: '/allocations/occupancy', icon: Gauge },
       { label: 'Applications', to: '/allocations/applications', icon: Inbox, count: (c) => c.toReview },
-      { label: 'Offers & waitlist', to: '/allocations/offers', icon: Send, count: (c) => c.offers },
+      { label: 'Offers', to: '/allocations/offers', icon: Send, count: (c) => c.offers },
       { label: 'Bookings', to: '/allocations/bookings', icon: BedDouble },
       { label: 'Terms', to: '/allocations/cycles', icon: Repeat },
     ] }],
@@ -120,11 +120,14 @@ export const modules: Module[] = [
   {
     id: 'site', label: 'Booking site', icon: Monitor, home: '/site', group: 'modules', roles: ['admin'], subtitle: 'accommodation.durham.ac.uk',
     match: starts('/site'),
-    sections: [{ items: [
-      { label: 'Pages', to: '/site', icon: FileText },
-      { label: 'Theme', to: '/site/theme', icon: Palette },
-      { label: 'Settings', to: '/site/settings', icon: Settings2 },
-    ] }],
+    /* Pages, Theme and Settings are page tabs inside Site editor; Form is its own row (2026-12-03). */
+    sections: [
+      { items: [
+        { label: 'Site editor', to: '/site', icon: Monitor },
+        { label: 'Form', to: '/site/form', icon: ClipboardText },
+        { label: 'Publishing history', to: '/site/history', icon: History },
+      ] },
+    ],
   },
   {
     id: 'reports', label: 'Reports', icon: ChartColumn, home: '/reports', group: 'bottom', roles: ['admin'],

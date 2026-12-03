@@ -48,7 +48,7 @@ export type HTask = {
 const swapDetail: Detail = {
   title: 'Approve room swap', sub: 'Task from Requests · RQ-118', short: 'Room swap', primary: 'open', hall: 'Collingwood',
   pills: [{ label: 'Due today', tone: 'orange', icon: 'calendar' }, { label: 'Both agreed', tone: 'green', icon: 'check' }],
-  facts: [['Residents', 'Ella Morgan and Josh Patel'], ['Swap', 'Collingwood B.1.07 ↔ Collingwood D.3.02'], ['Rent change', 'Ella +£12 / wk · Josh −£12 / wk'], ['From', 'Monday 21 September']],
+  facts: [['Residents', 'Ella Morgan and Josh Patel'], ['Swap', 'Collingwood 2.7.B ↔ Collingwood 4.2.D'], ['Rent change', 'Ella +£12 / wk · Josh −£12 / wk'], ['From', 'Monday 21 September']],
   decide: { title: 'Decide it in Requests', sub: 'The task closes itself when the request is approved or declined.' },
   teamNote: 'Ella asked for a quieter floor for her finals. Josh is fine with B block.',
   activity: [{ icon: 'plus', text: 'Created from RQ-118 · Fri 11 Sep' }, { icon: 'user', text: 'Assigned to you by the Collingwood rule · Fri 11 Sep' }],
@@ -56,9 +56,9 @@ const swapDetail: Detail = {
 };
 
 const mine: HTask[] = [
-  { id: 'k1', title: 'Assign the leaking radiator at Ustinov C.2.14', from: { icon: 'maintenance', label: 'Maintenance · MT-2291' }, due: 'overdue', dueLabel: 'Overdue 1h', dueTone: 'red', owner: ME, done: false, to: '/residents/maintenance?open=m1', openLabel: 'Open the fault',
+  { id: 'k1', title: 'Assign the leaking radiator at Ustinov 3.14.C', from: { icon: 'maintenance', label: 'Maintenance · MT-2291' }, due: 'overdue', dueLabel: 'Overdue 1h', dueTone: 'red', owner: ME, done: false, to: '/residents/maintenance?open=m1', openLabel: 'Open the fault',
     detail: { short: 'Radiator fault', sub: 'Task from Maintenance · MT-2291', hall: 'Ustinov', pills: [{ label: 'Overdue 1h', tone: 'red', icon: 'calendar' }],
-      facts: [['Fault', 'Leaking radiator · urgent'], ['Room', 'Ustinov C.2.14'], ['Reported', 'Today 07:40 by the resident'], ['Deadline', 'Assign within 1 hour']],
+      facts: [['Fault', 'Leaking radiator · urgent'], ['Room', 'Ustinov 3.14.C'], ['Reported', 'Today 07:40 by the resident'], ['Deadline', 'Assign within 1 hour']],
       decide: { title: 'Assign it in Maintenance', sub: 'The task closes itself when someone is assigned to the fault.' },
       activity: [{ icon: 'plus', text: 'Created from MT-2291 · Mon 14 Sep' }, { icon: 'user', text: 'Assigned to you because nobody is on call at Ustinov · Mon 14 Sep' }],
       picker: { title: 'Can assign faults at Ustinov', can: [{ name: 'Tom Baker', load: '3 tasks today' }, { name: 'Grace Evans', load: '5 tasks today' }], cant: [{ name: 'Aisha Khan', reason: 'Other property' }, { name: 'James Reed', reason: 'No permission' }] } } },
@@ -140,7 +140,7 @@ const late = ex('x5', 'Check in 12 late arrivals', 'Van Mildert front desk', 'to
 const drill = ex('x6', 'Send the fire-drill notice', 'All properties · Thu 10:00', 'week', ME);
 const tomRows = (): HTask[] => [
   { ...ex('x1', 'Approve a room swap', 'Collingwood · Ella Morgan ↔ Josh Patel', 'overdue', 'Tom Baker', 'Collingwood'), dueLabel: 'Overdue 2d', to: '/residents/requests?open=rq1',
-    detail: { hall: 'Collingwood', short: 'Room swap', facts: [['Residents', 'Ella Morgan and Josh Patel'], ['Swap', 'Collingwood B.1.07 ↔ D.3.02'], ['Approved by', 'Tom Baker · 09:41'], ['From', 'Monday 21 September']] } },
+    detail: { hall: 'Collingwood', short: 'Room swap', facts: [['Residents', 'Ella Morgan and Josh Patel'], ['Swap', 'Collingwood 2.7.B ↔ 4.2.D'], ['Approved by', 'Tom Baker · 09:41'], ['From', 'Monday 21 September']] } },
   ex('x2', 'Review 31 applications waiting over 5 days', 'Allocations · 2026/27', 'overdue', 'Tom Baker', 'Collingwood'),
   ex('x3', 'Chase 4 unsigned bookings', 'Ustinov · offers accepted', 'overdue', 'Tom Baker', 'Ustinov'),
 ];
@@ -184,7 +184,7 @@ export const PEOPLE: Record<string, { color: string; role: string; pronoun: 'he'
 export type Need = { id: string; icon: 'alert' | 'swap' | 'lease' | 'inbox' | 'notice' | 'landlord' | 'conflict' | 'import'; title: string; sub: string; badge: { label: string; tone: Tone; icon: 'clock' | 'calendar' | 'timer' | 'trend' | 'pencil' | 'failed' }; to: string; taskId?: string;
   /** Group in the card */ when: 'today' | 'week'; /** Button shown on hover */ action: string; /** Assigned to Arjun, not just his team */ mine: boolean };
 export const NEEDS: Need[] = [
-  { id: 'n1', icon: 'alert', title: 'Leaking radiator, Ustinov C.2.14', sub: 'Urgent · reported 2h ago · no one assigned', badge: { label: 'Overdue', tone: 'red', icon: 'clock' }, to: '/residents/maintenance?open=m1', taskId: 'k1', when: 'today', action: 'Assign', mine: true },
+  { id: 'n1', icon: 'alert', title: 'Leaking radiator, Ustinov 3.14.C', sub: 'Urgent · reported 2h ago · no one assigned', badge: { label: 'Overdue', tone: 'red', icon: 'clock' }, to: '/residents/maintenance?open=m1', taskId: 'k1', when: 'today', action: 'Assign', mine: true },
   { id: 'n2', icon: 'swap', title: 'Room swap: Ella Morgan ↔ Josh Patel', sub: 'Collingwood · both residents agreed', badge: { label: 'Due today', tone: 'orange', icon: 'calendar' }, to: '/residents/requests?open=rq1', taskId: 'k2', when: 'today', action: 'Review', mine: true },
   { id: 'n3', icon: 'lease', title: '14 leases not signed', sub: 'Move-in on Saturday · lease needed to collect keys', badge: { label: '5 days', tone: 'amber', icon: 'timer' }, to: '/allocations/bookings?tab=Awaiting%20signature', taskId: 'k3', when: 'today', action: 'Chase', mine: true },
   { id: 'n4', icon: 'inbox', title: '31 applications waiting more than 5 days', sub: '2027/28 · To review', badge: { label: 'Behind', tone: 'orange', icon: 'trend' }, to: '/allocations/applications?tab=To%20review', taskId: 'k5', when: 'week', action: 'Review', mine: true },
@@ -208,7 +208,7 @@ export const useHome = create<State>()(
       rows: seedRows(),
       patch: (scope, fn) => set((s) => ({ rows: { ...s.rows, [scope]: fn(s.rows[scope]) } })),
     }),
-    { name: 'pms-home', storage: createJSONStorage(() => sessionStorage), version: 2, migrate: renameFrom(2) as never },
+    { name: 'pms-home', storage: createJSONStorage(() => sessionStorage), version: 3, migrate: renameFrom(3) as never },
   ),
 );
 

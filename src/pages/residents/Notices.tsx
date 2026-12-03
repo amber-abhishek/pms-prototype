@@ -77,7 +77,7 @@ export function NoticePage() {
 
 /* ---------------- Compose: 3015, 3016, 3210, 3211 ---------------- */
 type Cond = { field: 'Property' | 'Status'; value: string };
-const preview = (s: string) => s.replace(/\{first name\}/g, 'Amira').replace(/\{arrival slot\}/g, '\u000110:00–12:00\u0001').replace(/\{room\}/g, 'G.04.A');
+const preview = (s: string) => s.replace(/\{first name\}/g, 'Amira').replace(/\{arrival slot\}/g, '\u000110:00–12:00\u0001').replace(/\{room\}/g, '1.4.A');
 
 function Compose({ draft }: { draft?: Notice }) {
   const [sp] = useSearchParams();
@@ -246,7 +246,7 @@ function ScheduleDialog({ open, onClose, count, hall, channels, onSchedule }: { 
 }
 
 /* ---------------- Report: 3017 (sent) and the scheduled view ---------------- */
-const notOpened = [['Leo Grant', 'G.02.B', 'Sat 10:00'], ['Hana Sato', 'G.05.A', 'Sat 12:00'], ['Ravi Mehta', 'F.01.A', 'Sat 14:00'], ['Chloé Martin', 'F.03.B', 'Sun 10:00'], ['Tunde Bello', 'S.04.A', 'Sun 12:00']];
+const notOpened = [['Leo Grant', '1.2.B', 'Sat 10:00'], ['Hana Sato', '1.5.A', 'Sat 12:00'], ['Ravi Mehta', '2.1.A', 'Sat 14:00'], ['Chloé Martin', '2.3.B', 'Sun 10:00'], ['Tunde Bello', '3.4.A', 'Sun 12:00']];
 /* Sent and scheduled notices open in a side sheet over the list (was a full page). */
 function NoticeSheet({ n, onClose , nav: sheetNav }: { nav?: SheetNav;  n: Notice; onClose: () => void }) {
   const nav = useNavigate();

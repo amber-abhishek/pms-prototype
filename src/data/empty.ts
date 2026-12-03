@@ -17,7 +17,7 @@ type AnyStore = UseBoundStore<StoreApi<object>>;
 const STORES: [string, AnyStore, string[]][] = [
   // [name, store, keys emptied]
   ['db', useDb as unknown as AnyStore, ['properties', 'units', 'cycles', 'applications', 'offers', 'bookings', 'residents', 'maintenance', 'requests', 'notices', 'landlordApps', 'listings', 'enquiries', 'tasks', 'activity', 'customFields']],
-  ['alloc', useAlloc as unknown as AnyStore, ['cycles', 'apps', 'offers', 'recent', 'waitlist', 'bookings', 'conflicts', 'used', 'usedUnits', 'hidden']],
+  ['alloc', useAlloc as unknown as AnyStore, ['cycles', 'apps', 'offers', 'recent', 'bookings', 'conflicts', 'used', 'usedUnits', 'hidden']],
   ['home', useHome as unknown as AnyStore, ['rows']],
   ['oc', useOc as unknown as AnyStore, ['landlords', 'reviews', 'hmos', 'pbsa', 'hidden', 'enquiries']],
   ['inv', useInv as unknown as AnyStore, ['properties', 'templates', 'fees', 'imports', 'archived', 'tags', 'archivedFlats', 'fields']],

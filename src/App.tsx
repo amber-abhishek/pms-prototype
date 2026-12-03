@@ -11,6 +11,7 @@ import { ReportsRoutes, SettingsRoutes } from './pages/Workspace';
 import { NotFound } from './pages/Misc';
 import { Profile } from './pages/Profile';
 import { SiteBuilder } from './pages/site/Builder';
+import { SiteHistory } from './pages/site/History';
 import { Invite, Login } from './pages/auth/Login';
 import { TooltipProvider } from './components/shadcn/tooltip';
 
@@ -39,8 +40,10 @@ function AppRoutes() {
           <Route path="residents/*" element={<ResidentsRoutes />} />
           <Route path="offcampus/*" element={<OffcampusRoutes />} />
           <Route path="site" element={<SiteBuilder tab="pages" />} />
+          <Route path="site/form" element={<SiteBuilder tab="form" />} />
           <Route path="site/theme" element={<SiteBuilder tab="theme" />} />
           <Route path="site/settings" element={<SiteBuilder tab="settings" />} />
+          <Route path="site/history" element={<SiteHistory />} />
           <Route path="reports/*" element={<ReportsRoutes />} />
           <Route path="org/*" element={<OrganisationRoutes />} />
           <Route path="settings/*" element={<SettingsRoutes />} />

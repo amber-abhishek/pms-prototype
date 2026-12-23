@@ -98,9 +98,10 @@ export const modules: Module[] = [
     match: starts('/residents'),
     sections: [{ items: [
       { label: 'Residents', to: '/residents', icon: BookUser },
-      { label: 'Maintenance', to: '/residents/maintenance', icon: Wrench, alert: true, count: (c) => c.maintenance },
+      { label: 'Repairs', to: '/residents/maintenance', icon: Wrench, alert: true, count: (c) => c.maintenance },
       { label: 'Requests', to: '/residents/requests', icon: ArrowsLeftRight, count: (c) => c.requests },
       { label: 'Notices', to: '/residents/notices', icon: Megaphone },
+      { label: 'Setup', to: '/residents/setup', icon: SlidersHorizontal },
     ] }],
   },
   {

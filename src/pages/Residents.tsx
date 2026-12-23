@@ -4,6 +4,7 @@ import { ResidentDetail, ResidentsList } from './residents/ResidentsPage';
 import { RequestDetail, RequestsList } from './residents/Requests';
 import { NoticePage } from './residents/Notices';
 import { FaultDetail, MaintenanceList } from './residents/Maintenance';
+import { SetupPage } from './residents/Setup';
 
 /**
  * Residents (RMS). Lists keep `?open=<id>` deep links working by redirecting to the
@@ -19,6 +20,7 @@ export function ResidentsRoutes() {
       <Route path="requests/:id" element={<RequestDetail />} />
       <Route path="notices" element={<NoticePage />} />
       <Route path="notices/:id" element={<NoticePage />} />
+      <Route path="setup" element={<SetupPage />} />
       <Route path=":id" element={<ResidentsWith detail />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

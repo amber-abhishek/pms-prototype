@@ -1079,7 +1079,7 @@ export function DL({ rows }: { rows: [string, ReactNode][] }) {
       {rows.map(([k, v]) => (
         <div key={k} className="min-h-8 px-2 py-1.5 grid grid-cols-[140px_minmax(0,1fr)] gap-x-4 items-start">
           <dt className="text-[#737373]">{k}</dt>
-          <dd className="min-w-0 text-[#0A0A0A] break-words [&_.font-mono]:text-[#0A0A0A]">{muteDash(v)}</dd>
+          <dd className="min-w-0 text-[#0A0A0A] break-words [&_.font-mono:not([data-badge])]:text-[#0A0A0A]">{muteDash(v)}</dd>
         </div>
       ))}
     </dl>

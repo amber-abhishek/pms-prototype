@@ -16,18 +16,18 @@ const COLS: { id: ColId; label: string }[] = [
   { id: 'new', label: 'New' },
   { id: 'assigned', label: 'Assigned' },
   { id: 'progress', label: 'In progress' },
-  { id: 'parts', label: 'Waiting on parts' },
+  { id: 'parts', label: 'On hold' },
   { id: 'fixed', label: 'Resolved' },
 ];
 
 export const colOf = (f: Fault): ColId =>
-  f.status === 'Fixed' ? 'fixed' : f.status === 'Waiting on parts' ? 'parts' : f.status === 'In progress' ? 'progress' : f.assignee ? 'assigned' : 'new';
+  f.status === 'Fixed' ? 'fixed' : f.status === 'On hold' ? 'parts' : f.status === 'In progress' ? 'progress' : f.assignee ? 'assigned' : 'new';
 
 /** How many fixed jobs count as "resolved in the last 7 days" in the demo data. */
 const RECENT_FIXED = 6;
 
 const ini = (n: string) => (n === 'Front desk' ? 'FD' : n.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase());
-const isLate = (f: Fault) => f.slaMins < 0 && f.status !== 'Fixed' && f.status !== 'Waiting on parts';
+const isLate = (f: Fault) => f.slaMins < 0 && f.status !== 'Fixed' && f.status !== 'On hold';
 
 /** What the move to a column changes on the job, or why it can't go there. */
 function moveTo(f: Fault, col: ColId): Partial<Fault> | string {
@@ -35,7 +35,7 @@ function moveTo(f: Fault, col: ColId): Partial<Fault> | string {
   if (!f.assignee) return 'Assign someone first';
   if (col === 'assigned') return { status: 'New', stage: 2 };
   if (col === 'progress') return { status: 'In progress', stage: 3 };
-  if (col === 'parts') return { status: 'Waiting on parts', stage: 3 };
+  if (col === 'parts') return { status: 'On hold', stage: 3 };
   return { status: 'Fixed', stage: 5, fixedIn: f.fixedIn ?? '1d 2h' };
 }
 

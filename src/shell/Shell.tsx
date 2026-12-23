@@ -49,7 +49,7 @@ export function Shell() {
   /* Panels and modals that open over a list at their own path keep the list's scroll too (2026-11-29): a resident's
      sheet (/residents/:id), a notice draft (/residents/notices/:id), a location (/org/campuses/:id). */
   const pageOfAll = (p: string) =>
-    /^\/residents\/(?!maintenance|requests|notices)[^/]+$/.test(p) ? '/residents'
+    /^\/residents\/(?!maintenance|requests|notices|setup)[^/]+$/.test(p) ? '/residents'
     : /^\/residents\/notices\/[^/]+$/.test(p) ? '/residents/notices'
     : /^\/org\/campuses\/[^/]+$/.test(p) ? '/org/campuses'
     : pageOf(p);

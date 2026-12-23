@@ -1,8 +1,11 @@
-import { useRef, type ReactNode } from 'react';
-import { ArrowRight, CheckCircle, Circle, Image as ImageIcon, XCircle, type Icon } from '../../components/icons';
+import { useRef, useState, type ReactNode } from 'react';
+import { ArrowRight, CaretUpDown, Check, CheckCircle, Circle, Image as ImageIcon, XCircle, type Icon } from '../../components/icons';
 import { toast } from 'sonner';
 import { Avatar, Card, ConfirmFrame, PageHeader, Switch, cx, isConfirmTitle, noAutoFocus } from '../../components/ui';
 import { Dialog, DialogContent, DialogFrame } from '../../components/shadcn/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/shadcn/popover';
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '../../components/shadcn/command';
+import { hallShort, type Resident } from '../../data/residents';
 
 /** The shared top bar (Figma 3884:39270), with breadcrumbs that link back. */
 export function RHeader({ icon, crumbs, title, meta, children }: { icon: Icon; crumbs: [string, string?][]; title: string; meta?: ReactNode; children?: ReactNode }) {
@@ -42,7 +45,7 @@ export function Modal({ open, onClose, title, sub, children, footer, width = 500
   );
 }
 
-const RadioDot = ({ on }: { on: boolean }) => <span className={cx('size-4 rounded-full shrink-0 bg-white', on ? 'border-[5px] border-primary' : 'border border-gray-300')} />;
+export const RadioDot = ({ on }: { on: boolean }) => <span className={cx('size-4 rounded-full shrink-0 bg-white', on ? 'border-[5px] border-primary' : 'border border-gray-300')} />;
 
 /** A selectable option card with a radio dot, for dialogs. Neutral: a blue ring marks the pick, no tinted ground. */
 export function RadioCard({ checked, onClick, title, sub, right, avatar }: { checked: boolean; onClick: () => void; title: ReactNode; sub?: ReactNode; right?: ReactNode; avatar?: string }) {
@@ -70,6 +73,19 @@ export function RadioRow({ checked, onClick, title, sub, right, avatar }: { chec
       {rowText(title, sub)}
       {right}
     </button>
+  );
+}
+
+/** Inline radios for a short choice (3–5 short labels): dot and label side by side, wrapping onto a second line if needed. */
+export function RadioInline<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: readonly T[]; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-x-6 gap-y-2">
+      {options.map((o) => (
+        <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => onChange(o)} className="h-6 flex items-center gap-2 text-sm text-[#0A0A0A] hover:opacity-80">
+          <RadioDot on={value === o} />{o}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -147,5 +163,38 @@ export function RoomMove({ now, after }: { now: [string, string]; after: [string
       <ArrowRight size={16} className="text-gray-400" />
       <div><div className="text-xs text-gray-500">After the swap</div><div className="text-sm leading-5 font-semibold">{after[0]}</div><div className="text-xs text-gray-500">{after[1]}</div></div>
     </div>
+  );
+}
+
+/** Resident picker (Log a repair, New request): a searchable list (shadcn Popover + Command) with each resident's avatar and room. */
+export function ResidentCombo({ value, onChange, residents, invalid }: { value: string; onChange: (id: string) => void; residents: Resident[]; invalid?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const sel = residents.find((r) => r.id === value);
+  const room = (r: Resident) => `${hallShort(r.hall)} ${r.room}`;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger aria-label="Resident" aria-invalid={invalid || undefined}
+        className={cx('h-input w-full min-w-0 flex items-center gap-2 rounded-lg border bg-background pl-2.5 pr-2 text-sm text-left outline-none transition-[border-color,box-shadow] duration-150 hover:bg-gray-50',
+          invalid ? 'border-[#C11F14]' : 'border-input', 'focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 data-[state=open]:border-primary data-[state=open]:ring-2 data-[state=open]:ring-primary/25')}>
+        {sel ? <><Avatar name={sel.name} size={20} /><span className="truncate text-[#0A0A0A]">{sel.name}</span><span className="truncate text-[#737373]">{room(sel)}</span></>
+          : <span className="text-gray-400">Choose a resident</span>}
+        <CaretUpDown size={14} className="ml-auto shrink-0 text-gray-400" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
+        <Command>
+          <CommandInput placeholder="Search name or room" />
+          <CommandList className="p-1 max-h-[360px]">
+            <CommandEmpty className="px-2 h-8 flex items-center text-sm text-[#737373]">No resident matches</CommandEmpty>
+            {residents.map((r) => (
+              <CommandItem key={r.id} className="h-10 gap-2.5" value={`${r.name} ${room(r)} ${r.email}`} onSelect={() => { onChange(r.id); setOpen(false); }}>
+                <Avatar name={r.name} size={24} />
+                <span className="truncate">{r.name}</span>
+                {r.id === value && <Check size={14} className="ml-auto shrink-0 text-primary" />}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -227,7 +227,7 @@ export function AddPropertyWizard() {
                     <div className="flex flex-col gap-4">
                       <Field label="Property name"><Input className={i9} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setNameTouched(true)} placeholder="e.g. St Mary’s College" aria-invalid={nameTouched && !!nameErr} /><Err>{nameTouched ? nameErr : ''}</Err></Field>
                       <div className="grid grid-cols-2 gap-4">
-                        <Field label="Inventory number" hint="Optional · your own reference"><Input className={cx(i9, 'font-mono')} value={invNo} onChange={(e) => setInvNo(e.target.value)} placeholder="e.g. SMC-001" /></Field>
+                        <Field label="Inventory number (optional)" hint="Your own reference"><Input className={cx(i9, 'font-mono')} value={invNo} onChange={(e) => setInvNo(e.target.value)} placeholder="e.g. SMC-001" /></Field>
                         <Field label="Location"><Picker className={i9} value={campus} onChange={setCampus} options={[{ id: 'Durham City', label: 'Durham City' }, { id: 'The Bailey', label: 'The Bailey' }]} /></Field>
                       </div>
                     </div>
@@ -277,7 +277,7 @@ export function AddPropertyWizard() {
                       {/* Zone sits in the Address card as a labelled field, as Inventory number on Basics, not in a card of
                           its own with one bare input (2026-11-25). */}
                       <div className="grid grid-cols-2 gap-4">
-                        <Field label="Zone" hint="Optional · groups nearby properties"><Input className={i9} value={zone} onChange={(e) => setZone(e.target.value)} placeholder="e.g. Elvet" /></Field>
+                        <Field label="Zone (optional)" hint="Groups nearby properties"><Input className={i9} value={zone} onChange={(e) => setZone(e.target.value)} placeholder="e.g. Elvet" /></Field>
                       </div>
                     </div>
                   </SheetSection>

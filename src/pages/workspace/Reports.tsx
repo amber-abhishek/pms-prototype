@@ -627,7 +627,7 @@ function useLiveSimple(id: string): Simple | undefined {
     const fixed = faults.filter((f) => f.status === 'Fixed');
     const onTime = (f: Fault) => (hoursOf(f.fixedIn) ?? 0) <= SLA_H[f.priority];
     /* Same rule as the Overdue filter in Residents › Maintenance. */
-    const overdue = faults.filter((f) => f.slaMins < 0 && f.status !== 'Waiting on parts' && f.status !== 'Fixed').length;
+    const overdue = faults.filter((f) => f.slaMins < 0 && f.status !== 'On hold' && f.status !== 'Fixed').length;
     const halls = HALL_OCC.map((h) => {
       const mine = faults.filter((f) => hallKey(hallOfFault(f)) === h.hall), done = mine.filter((f) => f.status === 'Fixed');
       const med = median(done.map((f) => hoursOf(f.fixedIn) ?? 0));

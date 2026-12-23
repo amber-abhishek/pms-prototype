@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Camera, Monitor, Moon, Sun, Trash, UploadSimple, UserCircle } from '../components/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/shadcn/dropdown-menu';
-import { Button, Input, Pill, Switch, TitleH1, cx } from '../components/ui';
+import { Button, Input, Pill, Select, Switch, TitleH1, cx } from '../components/ui';
 import { PersonPhoto, genderOf } from '../components/Logo';
 import { useAuth } from '../data/auth';
 import { useDb } from '../data/store';
@@ -18,15 +18,18 @@ const THEMES: { id: ThemeMode; label: string; Icon: typeof Sun }[] = [
   { id: 'system', label: 'System', Icon: Monitor },
 ];
 
+/* Country codes for the phone field (dummy list). */
+const DIAL_CODES: [string, string][] = [['+44', 'UK'], ['+353', 'IE'], ['+1', 'US'], ['+61', 'AU'], ['+91', 'IN'], ['+86', 'CN'], ['+971', 'AE']];
+
 export function Profile() {
   const me = useAuth((s) => s.remembered) ?? { name: 'Arjun Mehta', email: 'arjun.mehta@durham.ac.uk' };
   const role = useDb((s) => s.role);
   const { mode, setMode } = useTheme();
-  const saved = { name: me.name, title: 'Head of Residential Services', phone: '+44 191 334 2000' };
+  const saved = { name: me.name, title: 'Head of Residential Services', dial: '+44', phone: '191 334 2000' };
   const [base, setBase] = useState(saved);
   const [d, setD] = useState(saved);
   const [twoStep, setTwoStep] = useState(true);
-  const dirty = d.name !== base.name || d.title !== base.title || d.phone !== base.phone;
+  const dirty = d.name !== base.name || d.title !== base.title || d.dial !== base.dial || d.phone !== base.phone;
   const nameErr = d.name.trim() ? undefined : 'Add your name; colleagues see it on tasks and notes';
 
   const save = () => {
@@ -66,7 +69,18 @@ export function Profile() {
                 <Lbl>Email</Lbl>
                 <div className="h-8 px-2.5 rounded-lg border border-line bg-gray-50 text-sm flex items-center text-[#737373] truncate">{me.email}</div>
               </div>
-              <label><Lbl>Phone</Lbl><Input type="tel" value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} /></label>
+              {/* Country code and number as two fields: the code is a pick, the number is typed without it. */}
+              <div>
+                <Lbl>Phone</Lbl>
+                <div className="flex gap-2">
+                  <div className="w-[104px] shrink-0">
+                    <Select aria-label="Country code" value={d.dial} onChange={(e) => setD({ ...d, dial: e.target.value })}>
+                      {DIAL_CODES.map(([code, country]) => <option key={code} value={code}>{`${code} ${country}`}</option>)}
+                    </Select>
+                  </div>
+                  <div className="flex-1 min-w-0"><Input type="tel" aria-label="Phone number" value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} /></div>
+                </div>
+              </div>
             </div>
           </Section>
 

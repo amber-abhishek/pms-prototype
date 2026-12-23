@@ -28,6 +28,8 @@ const INTROS: Record<string, Intro> = {
   '/residents/maintenance': { text: 'Faults reported in rooms and shared spaces, and who is fixing them.', sub: true },
   '/residents/requests': { text: 'Requests from residents, such as room moves or leaving early, waiting on a decision.', sub: true },
   '/residents/notices': { text: 'Messages to residents, sent now or scheduled, by property or group.', sub: true },
+  /* Title only, no line under it (2026-12-23). */
+  '/residents/setup': { text: '' },
   '/offcampus/approvals': { text: 'Owners and listings waiting for your check before students can see them.', sub: true },
   '/offcampus/listings': { text: 'Private homes listed for your students, and how each one is doing.', sub: true },
   '/offcampus/enquiries': { text: 'Questions students have sent to owners about their listings.', sub: true, tip: 'No action needed. Owners reply to enquiries themselves; this list is for you to keep an eye on.' },
@@ -90,7 +92,7 @@ export function PageIntro({ title, end }: { title: string; /** Controls level wi
           </Tooltip>
         </div>
       ) : <TitleH1 className="text-xl leading-7 font-medium text-[#0A0A0A]">{title}</TitleH1>}
-      <p className="mt-1 max-w-[640px] text-sm leading-5 text-[#737373]">{intro.text}</p>
+      {intro.text && <p className="mt-1 max-w-[640px] text-sm leading-5 text-[#737373]">{intro.text}</p>}
     </>
   );
   const text = words;

@@ -25,7 +25,7 @@ const badgeVariants = cva('inline-flex items-center gap-1 h-5 px-1.5 rounded-[6p
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement>, VariantProps<typeof badgeVariants> {}
 
 function Badge({ className, tone, look, ...props }: BadgeProps) {
-  return <span className={cn(badgeVariants({ tone, look }), className)} {...props} />;
+  return <span data-badge className={cn(badgeVariants({ tone, look }), className)} {...props} />;
 }
 
 export { Badge, badgeVariants };

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { useDb } from '../../data/store';
 import { useRms, type ReqKind, type ReqStatus, type ResRequest } from '../../data/residents';
 import { Avatar, Button, Check as CheckBox, DL, Empty, Field, FilterButton, inFilter, type Filters, Input, Note, Pill, Select, Sheet, SheetHero, SheetRow, SheetSection, Table, Tabs, Textarea, Toolbar, cx, gbp, listNav, type SheetNav , type Fact } from '../../components/ui';
-import { Modal, Person, RHeader, undoToast, useOnce } from './kit';
+import { Modal, Person, RHeader, ResidentCombo, undoToast, useOnce } from './kit';
 import { useTab } from '../hooks';
 import { LineTabs, PanelModal } from '../inventory/common';
 
@@ -66,7 +66,7 @@ function NewRequest({ open, onClose, onCreate }: { open: boolean; onClose: () =>
   const [who, setWho] = useState('');
   const [detail, setDetail] = useState('');
   const submit = () => once(() => {
-    const r = residents.find((x) => x.name === who);
+    const r = residents.find((x) => x.id === who);
     if (!r || !detail.trim()) { toast.error('Pick a resident and add the detail'); return; }
     const n = 123 + Math.floor(Math.random() * 800);
     onCreate({ id: `rqn${n}`, ref: `RQ-${n}`, kind, who: r.name, hall: r.hall, detail: `${r.hall.replace(' College', '')} ${r.room} · ${detail.trim()}`, check: { label: 'Checking', tone: 'grey' }, waiting: 'Just now', waitDays: 0, status: 'Open', sub: `${r.hall} · logged by Arjun Mehta for ${r.name} today`, checks: [{ label: 'Logged by staff', sub: 'On behalf of the resident', ok: true }], history: [['Logged by Arjun Mehta', 'Just now']] });
@@ -79,7 +79,7 @@ function NewRequest({ open, onClose, onCreate }: { open: boolean; onClose: () =>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Type"><Select value={kind} onChange={(e) => setKind(e.target.value as ReqKind)}>{Object.keys(kindIcon).map((k) => <option key={k}>{k}</option>)}</Select></Field>
-            <Field label="Resident"><Select value={who} onChange={(e) => setWho(e.target.value)}><option value="">Choose a resident</option>{residents.map((r) => <option key={r.id}>{r.name}</option>)}</Select></Field>
+            <Field label="Resident"><ResidentCombo value={who} onChange={setWho} residents={residents} /></Field>
           </div>
           <Field label="Detail"><Input value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="e.g. 25–27 Sep" /></Field>
         </div>

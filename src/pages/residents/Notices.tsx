@@ -1,26 +1,48 @@
 import { FooterZone } from '../../components/headerCtx';
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ChatText, Clock, DeviceMobile, Envelope, Megaphone, Moon, PaperPlaneTilt, PencilSimple, Plus, Siren, X } from '../../components/icons';
+import { Buildings, Clock, Globe, GraduationCap, Megaphone, PaperPlaneTilt, PencilSimple, Plus, Siren, X } from '../../components/icons';
 import { toast } from 'sonner';
 import { useDb } from '../../data/store';
-import { GROUPS, HALLS, MOVE_IN_BODY, audienceCount, useRms, type Channels, type Notice } from '../../data/residents';
-import { Avatar, Button, Check as CheckBox, IconTile, DL, Empty, Field, FilterButton, inFilter, type Filters, Input, Note, Pill, Select, Sheet, Switch, Table, Tabs, Textarea, Toolbar, SheetHero, SheetRow, SheetSection, listNav, type SheetNav } from '../../components/ui';
+import { HALLS, MOVE_IN_BODY, audienceCount, useRms, type Notice } from '../../data/residents';
+import { Avatar, Button, DL, Empty, Field, FilterButton, inFilter, type Filters, Input, Note, Pill, Select, Sheet, Table, Tabs, Textarea, Toolbar, SheetHero, SheetRow, SheetSection, cx, listNav, type SheetNav } from '../../components/ui';
 import { Dialog as UIDialog, DialogContent, DialogTitle } from '../../components/shadcn/dialog';
 import { ACard, EditLink, LineTabs } from '../inventory/common';
-import { Modal, RHeader, ToggleRow, undoToast, useOnce } from './kit';
+import { Modal, RHeader, undoToast, useOnce } from './kit';
 import { useTab } from '../hooks';
+import { useSetup } from '../../data/setup';
+import { DateTimeField, fmtDateTime, type DateTime } from '../../components/DateTimeField';
+import { utc } from '../../components/DateRangePicker';
 
 const statusPill = (n: Notice) =>
   n.urgent && n.status === 'Sent' ? <Pill tone="red" icon={Siren}>Urgent</Pill>
     : n.status === 'Sent' ? <Pill tone="green" icon={PaperPlaneTilt}>Sent</Pill>
       : n.status === 'Scheduled' ? <Pill tone="blue" icon={Clock}>Scheduled</Pill>
-        : <Pill tone="grey" icon={PencilSimple}>Draft</Pill>;
+        : n.status === 'Ended' ? <Pill tone="purple">Ended</Pill>
+          : <Pill tone="grey" icon={PencilSimple}>Draft</Pill>;
+
+/* RMS PRD R6.5 list fields. The seed has no poster, end time or delivery report yet, so these are dummy values. */
+const POSTERS = ['Arjun Mehta', 'Sam Turner', 'Kemi Ade', 'Rosa Lind'];
+const seedNo = (n: Notice) => [...n.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+const postedBy = (n: Notice) => (n.id.startsWith('nn') ? 'Arjun Mehta' : POSTERS[seedNo(n) % POSTERS.length]);
+/** When it stops showing: ended notices a few days after they went out, live ones later in the month. */
+const endsOf = (n: Notice): string | undefined => {
+  if (n.status === 'Draft') return undefined;
+  if (n.ends) return n.ends.split(',')[0].replace(/^\w{3} /, '');
+  if (n.status === 'Ended') { const d = parseInt((n.when ?? '').split(' ')[1] ?? '1', 10); const m = (n.when ?? '').includes('Aug') ? 'Aug' : 'Sep'; return m === 'Aug' && d + 4 > 31 ? `${d + 4 - 31} Sep` : `${d + 4} ${m}`; }
+  return ['19 Sep', '26 Sep', '30 Sep'][seedNo(n) % 3];
+};
+/** Email delivery from Engage: [delivered, bounced]. Nothing until it has gone out. */
+const delivery = (n: Notice): [number, number] | undefined => {
+  if (n.status !== 'Sent' && n.status !== 'Ended') return undefined;
+  const bounced = seedNo(n) % 3 === 0 ? 0 : Math.max(1, Math.round(n.count * 0.004));
+  return [n.count - bounced, bounced];
+};
 
 const audienceOf = (hall: string, group: string) => `${hall} · ${group === 'All residents' ? 'all residents' : group.toLowerCase()}`;
 
 /* ---------------- List: 3014, 3122 (empty), 3212 ---------------- */
-type Tab = 'All' | 'Sent' | 'Scheduled' | 'Drafts';
+type Tab = 'All' | 'Sent' | 'Scheduled' | 'Ended' | 'Drafts';
 export function NoticesList() {
   const [sp, setSp] = useSearchParams();
   const open = sp.get('open');
@@ -30,9 +52,9 @@ export function NoticesList() {
   const [tab, setTab] = useTab<Tab>('All');
   const [f, setF] = useState<Filters>({});
   const inHall = notices.filter((n) => inFilter(f.hall, n.hall));
-  const st: Record<Tab, Notice['status'] | null> = { All: null, Sent: 'Sent', Scheduled: 'Scheduled', Drafts: 'Draft' };
+  const st: Record<Tab, Notice['status'] | null> = { All: null, Sent: 'Sent', Scheduled: 'Scheduled', Ended: 'Ended', Drafts: 'Draft' };
   /* Mercury-style date order: scheduled first (soonest on top), then sent (newest first), drafts last. */
-  const rank = (n: Notice) => (n.status === 'Scheduled' ? 0 : n.status === 'Sent' ? 1 : 2);
+  const rank = (n: Notice) => (n.status === 'Scheduled' ? 0 : n.status === 'Sent' ? 1 : n.status === 'Ended' ? 2 : 3);
   const rows = inHall.filter((n) => !st[tab] || n.status === st[tab]).map((n, i) => ({ n, i })).sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i).map((x) => x.n);
   const openN = notices.find((x) => x.id === open);
   if (openN?.status === 'Draft') return <Navigate to={`/residents/notices/${openN.id}`} replace />;
@@ -40,23 +62,25 @@ export function NoticesList() {
   return (
     <>
       <RHeader icon={Megaphone} crumbs={[['Residents']]} title="Notices">
-        <Button variant="primary" icon={Plus} onClick={() => nav('/residents/notices/new')}>New notice</Button>
+        <Button variant="primary" icon={Plus} onClick={() => nav('/residents/notices/new')}>Post a notice</Button>
       </RHeader>
       {notices.length > 0 && (
         /* Filters first, the tabs at the right edge (2026-11-23: every toolbar with filters). */
         <Toolbar right={<FilterButton value={f} onChange={setF} defs={[{ id: 'hall', label: 'Property', options: HALLS }]} />}>
-          <Tabs value={tab} onChange={setTab} tabs={(['All', 'Sent', 'Scheduled', 'Drafts'] as Tab[]).map((t) => ({ id: t, label: t, count: c(t) }))} />
+          <Tabs value={tab} onChange={setTab} tabs={(['All', 'Sent', 'Scheduled', 'Ended', 'Drafts'] as Tab[]).map((t) => ({ id: t, label: t, count: c(t) }))} />
         </Toolbar>
       )}
       <Table fill rows={rows} selected={open ?? undefined} group={{ label: 'Date', get: (n) => (n.status === 'Draft' ? 'Drafts' : n.when?.split(',')[0] ?? '') }} onRow={(n) => (n.status === 'Draft' ? nav(`/residents/notices/${n.id}`) : setOpen(n.id))}
         empty={<Empty art="notices" icon={Megaphone} title={notices.length ? `No ${tab.toLowerCase()} notices` : 'No notices yet'} sub="Tell residents about outages, fire drills and events."
-          action={<div className="flex gap-2"><Button variant="primary" icon={Plus} onClick={() => nav('/residents/notices/new')}>New notice</Button><Button onClick={() => nav('/residents/notices/new?template=move-in')}>Use a template</Button></div>} />}
+          action={<div className="flex gap-2"><Button variant="primary" icon={Plus} onClick={() => nav('/residents/notices/new')}>Post a notice</Button><Button onClick={() => nav('/residents/notices/new?template=move-in')}>Use a template</Button></div>} />}
         cols={[
-          { key: 't', label: 'Notice', className: 'max-w-[320px]', render: (n) => <span className="block truncate font-medium" title={n.title}>{n.title}</span> },
-          { key: 'a', label: 'Audience', className: 'max-w-[240px]', render: (n) => <span className="block truncate text-gray-500" title={n.audience}>{n.audience}</span> },
-          { key: 'n', label: 'Residents', className: 'w-[100px]', render: (n) => n.count.toLocaleString('en-GB') },
-          { key: 's', label: 'Status', className: 'w-[150px]', render: statusPill },
-          { key: 'o', label: 'Opened', className: 'w-[240px]', render: (n) => n.opened !== undefined ? <span className="flex items-center gap-3"><span className="w-[104px] h-1.5 rounded-full bg-gray-100 overflow-hidden"><span className="block h-full rounded-full bg-[#0B8A4C]" style={{ width: `${n.opened}%` }} /></span><span className="text-xs text-gray-500">{n.opened}%</span></span> : <span className="text-gray-400">—</span> },
+          { key: 't', label: 'Notice', className: 'max-w-[240px]', render: (n) => <span className="block truncate font-medium" title={n.title}>{n.title}</span> },
+          { key: 'a', label: 'Send to', className: 'max-w-[180px]', render: (n) => <span className="block truncate text-gray-500" title={n.audience}>{n.audience}</span> },
+          { key: 'n', label: 'Reaches', className: 'w-[96px]', render: (n) => n.count.toLocaleString('en-GB') },
+          { key: 'p', label: 'Posted by', className: 'w-[148px]', render: (n) => n.status === 'Draft' ? <span className="text-gray-400">—</span> : <span className="flex items-center gap-2 min-w-0"><Avatar name={postedBy(n)} size={20} /><span className="truncate">{postedBy(n)}</span></span> },
+          { key: 'e', label: 'Ends', className: 'w-[112px] whitespace-nowrap', render: (n) => endsOf(n) ?? <span className="text-gray-400">—</span> },
+          { key: 's', label: 'Status', className: 'w-[120px]', render: statusPill },
+          { key: 'm', label: 'Email', className: 'w-[216px] whitespace-nowrap', render: (n) => { const d = delivery(n); return d ? <span>{d[0].toLocaleString('en-GB')} delivered{d[1] > 0 && <span className="text-[#737373]"> · {d[1]} bounced</span>}</span> : <span className="text-gray-400">—</span>; } },
         ]} />
       {openN && <NoticeSheet key={openN.id} n={openN} nav={listNav(rows.filter((x) => x.status !== 'Draft'), (x) => x.id === openN.id, (x) => setOpen(x.id))} onClose={() => setOpen(null)} />}
     </>
@@ -76,9 +100,18 @@ export function NoticePage() {
 }
 
 /* ---------------- Compose: 3015, 3016, 3210, 3211 ---------------- */
-type Cond = { field: 'Property' | 'Status'; value: string };
 const preview = (s: string) => s.replace(/\{first name\}/g, 'Amira').replace(/\{arrival slot\}/g, '\u000110:00–12:00\u0001').replace(/\{room\}/g, '1.4.A');
 
+/* Post a notice (RMS PRD R6.1, Figma 4383:21451): where it goes and how many it reaches, the notice itself, when it
+   shows, and who it's posted as; a portal and email preview on the right. Every notice shows in the portal and is emailed. */
+type SendTo = 'A hall, block or floor' | 'A campus' | 'All halls';
+const CAMPUSES: Record<string, number> = { 'Durham City': 1860, 'Queen’s Campus': 1033 };
+const WHERE_IN = ['Whole property', 'Block C', 'Block D'];
+const STARTS = ['Now', 'Tomorrow, 09:00', 'Mon 21 Sep, 09:00'];
+/** The prototype's today (Mon 14 Sep 2026), so the calendar opens on the seed's dates. */
+const TODAY_PROTO = utc(2026, 8, 14);
+/** "Posted as": the property's desk name from Setup › Desks and contacts, else "<short> desk". */
+const deskOf = (hall: string) => useSetup.getState().desks[hall]?.name.trim() || `${hall.replace(' College', '')} desk`;
 function Compose({ draft }: { draft?: Notice }) {
   const [sp] = useSearchParams();
   const tpl = sp.get('template') === 'move-in';
@@ -86,162 +119,146 @@ function Compose({ draft }: { draft?: Notice }) {
   const { patch, update } = useRms();
   const { patch: patchDb, log } = useDb();
   const once = useOnce();
+  /* The customer-wide office's name (Setup › Desks and contacts); it can be renamed. */
+  const ACC_OFFICE = useSetup((s) => s.office.name);
   const [title, setTitle] = useState(draft?.title ?? (tpl ? 'Move-in weekend: your arrival slot and what to bring' : ''));
-  const [conds, setConds] = useState<Cond[]>(() => {
-    const hall = draft?.hall ?? (tpl ? 'Ustinov College' : 'Ustinov College');
-    const group = draft?.group ?? (tpl ? 'Arriving this week' : 'All residents');
-    return [...(hall !== 'All properties' ? [{ field: 'Property' as const, value: hall }] : []), ...(group !== 'All residents' ? [{ field: 'Status' as const, value: group }] : [])];
-  });
-  const [channels, setChannels] = useState<Channels>(draft?.channels ?? { email: true, portal: true, sms: false });
   const [body, setBody] = useState(draft?.body ?? (tpl ? MOVE_IN_BODY : ''));
-  const [view, setView] = useState<'Email' | 'Portal'>('Email');
-  const [scheduling, setScheduling] = useState(false);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [sendTo, setSendTo] = useState<SendTo>(draft?.hall === 'All properties' ? 'All halls' : 'A hall, block or floor');
+  const [hall, setHall] = useState(draft && draft.hall !== 'All properties' ? draft.hall : 'Ustinov College');
+  const [whereIn, setWhereIn] = useState(draft && WHERE_IN.includes(draft.group) ? draft.group : 'Whole property');
+  const [campus, setCampus] = useState('Durham City');
+  const [starts, setStarts] = useState('Now');
+  const [endsTouched, setEndsTouched] = useState(false);
+  const [endsAt, setEndsAt] = useState<DateTime>({ date: utc(2026, 8, 26), time: '18:00' });
+  const ends = draft?.ends && !endsTouched ? draft.ends : fmtDateTime(endsAt);
+  const [postedAs, setPostedAs] = useState(draft?.postedAs ?? deskOf(draft && draft.hall !== 'All properties' ? draft.hall : 'Ustinov College'));
+  const [view, setView] = useState<'Portal' | 'Email'>('Portal');
+  const [tried, setTried] = useState(false);
 
-  const hall = conds.find((c) => c.field === 'Property')?.value ?? 'All properties';
-  const group = conds.find((c) => c.field === 'Status')?.value ?? 'All residents';
-  const count = audienceCount(hall, group);
-  const insert = (tok: string) => {
-    const el = bodyRef.current; const at = el?.selectionStart ?? body.length;
-    setBody(body.slice(0, at) + tok + body.slice(at));
-    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + tok.length, at + tok.length); });
+  const group = sendTo === 'A hall, block or floor' && whereIn !== 'Whole property' ? whereIn : 'All residents';
+  const audHall = sendTo === 'A hall, block or floor' ? hall : 'All properties';
+  const count = sendTo === 'A campus' ? CAMPUSES[campus] : audienceCount(audHall, group);
+  const audience = sendTo === 'A campus' ? `${campus} · all residents` : audienceOf(audHall, group);
+  const tag = sendTo === 'All halls' ? 'All halls' : sendTo === 'A campus' ? campus : group !== 'All residents' ? group : hall.replace(' College', '');
+  const poster = sendTo === 'All halls' ? ACC_OFFICE : postedAs;
+  const errs = {
+    title: !title.trim() ? 'Add a title' : undefined,
+    body: !body.trim() ? 'Write the message' : undefined,
+    ends: !ends.trim() ? 'Say when it stops showing' : undefined,
   };
+  const e = (k: keyof typeof errs) => (tried ? errs[k] : undefined);
+  const pickHall = (h: string) => { setHall(h); if (postedAs !== ACC_OFFICE) setPostedAs(deskOf(h)); };
+
   const build = (status: Notice['status'], extra: Partial<Notice> = {}): Notice => ({
-    id: draft?.id ?? `nn${Date.now().toString(36)}`, title: title.trim(), audience: audienceOf(hall, group), hall, group, count, status, channels, body, ...extra,
+    id: draft?.id ?? `nn${Date.now().toString(36)}`, title: title.trim(), audience, hall: audHall, group, count, status,
+    channels: { email: true, portal: true, sms: false }, body, ends: ends.trim(), postedAs: poster, ...extra,
   });
   const store = (n: Notice) => (draft ? update('notices', n.id, n) : patch('notices', (ns) => [n, ...ns]));
-  const valid = () => { if (!title.trim() || !body.trim()) { toast.error('Add a title and a message'); return false; } return true; };
 
   const saveDraft = () => once(() => {
-    if (!valid()) return;
+    if (!title.trim()) { setTried(true); return; }
     store(build('Draft'));
     log(`saved a draft notice “${title.trim()}”`, 'Residents');
     toast.success('Draft saved');
     nav('/residents/notices?tab=Drafts');
   });
-  const schedule = (when: string, opts: { urgent: boolean; sendNow: boolean; pinned?: string }) => once(() => {
-    const n = build(opts.sendNow ? 'Sent' : 'Scheduled', { when, urgent: opts.urgent || undefined, pinned: opts.pinned, opened: opts.sendNow ? 0 : undefined });
+  const post = () => once(() => {
+    setTried(true);
+    if (Object.values(errs).some(Boolean)) return;
+    const now = starts === 'Now';
+    const n = build(now ? 'Sent' : 'Scheduled', { when: now ? 'Today, 11:20' : starts, opened: now ? 0 : undefined });
     const undo = store(n);
     const closesTask = n.id === 'n1' && useDb.getState().tasks.some((t) => t.id === 't5' && !t.done);
     if (closesTask) patchDb('tasks', (ts) => ts.map((t) => (t.id === 't5' ? { ...t, done: true } : t)));
-    log(`${opts.sendNow ? 'sent' : 'scheduled'} “${n.title}”${opts.urgent ? ' as urgent' : ''}`, 'Residents');
-    setScheduling(false);
-    const msg = opts.sendNow ? `Sent to ${count.toLocaleString('en-GB')} residents · urgent, so quiet hours were skipped` : `Scheduled for ${when} · ${count.toLocaleString('en-GB')} residents${closesTask ? ' · task closed' : ''}`;
-    undoToast(msg, () => { undo(); if (closesTask) patchDb('tasks', (ts) => ts.map((t) => (t.id === 't5' ? { ...t, done: false } : t))); });
-    nav(opts.sendNow ? '/residents/notices?tab=Sent' : '/residents/notices?tab=Scheduled');
+    log(`${now ? 'posted' : 'scheduled'} “${n.title}”`, 'Residents');
+    const n2 = count.toLocaleString('en-GB');
+    undoToast(now ? `Posted · emailing ${n2} residents` : `Scheduled for ${starts} · ${n2} residents${closesTask ? ' · task closed' : ''}`, () => { undo(); if (closesTask) patchDb('tasks', (ts) => ts.map((t) => (t.id === 't5' ? { ...t, done: false } : t))); });
+    nav(now ? '/residents/notices?tab=Sent' : '/residents/notices?tab=Scheduled');
   });
 
   const close = () => nav('/residents/notices');
   const shown = preview(body).split('\u0001');
+  const message = body ? shown.map((s, i) => (i % 2 ? <b key={i} className="font-semibold">{s}</b> : <Fragment key={i}>{s}</Fragment>)) : <span className="text-gray-400">Your message shows here.</span>;
   return (
-    <>
-      {/* The Add property modal's frame: 56px header, the form on the left, a ruled preview pane on the right, 64px footer. */}
-      <UIDialog open onOpenChange={(o) => { if (!o && !scheduling) close(); }}>
-        <DialogContent aria-describedby={undefined} onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} className="max-w-[960px] h-[min(760px,calc(100vh-32px))] max-h-none">
-          <div className="h-14 shrink-0 border-b border-[#E5E5E5] pl-6 pr-4 flex items-center gap-3">
-            <DialogTitle className="flex-1 text-base leading-5 font-medium text-[#0A0A0A]">{draft ? 'Edit notice' : 'New notice'}</DialogTitle>
-            <button type="button" aria-label="Close" onClick={close} className="size-7 shrink-0 rounded-lg border border-[#E5E5E5] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-[#0A0A0A] hover:bg-[#F5F5F5] flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring"><X size={16} /></button>
-          </div>
-      <div className="flex-1 min-h-0 flex">
-        <div className="flex-1 min-w-0 overflow-auto px-10 py-6 space-y-5">
-          <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Water off in Block D tomorrow 09:00–11:00" /></Field>
-          <div>
-            <div className="text-sm font-medium text-gray-700 mb-1.5">Who gets it</div>
-            <div className="rounded-xl border border-line p-3 space-y-2">
-              {conds.map((c, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  {/* Sized wrappers: the trigger is w-full, which beats a width class passed to it. */}
-                  <div className="w-36 shrink-0"><Select value={c.field} onChange={(e) => setConds(conds.map((x, j) => (j === i ? { field: e.target.value as Cond['field'], value: e.target.value === 'Property' ? 'Ustinov College' : 'Arriving this week' } : x)))}>
-                    <option>Property</option><option>Status</option>
-                  </Select></div>
-                  <span className="text-sm text-gray-500">is</span>
-                  <div className="flex-1 min-w-0"><Select aria-label={c.field} value={c.value} onChange={(e) => setConds(conds.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}>
-                    {(c.field === 'Property' ? HALLS.slice(1) : GROUPS.slice(1)).map((o) => <option key={o}>{o}</option>)}
-                  </Select></div>
-                  <button type="button" aria-label="Remove condition" onClick={() => setConds(conds.filter((_, j) => j !== i))} className="size-7 rounded-md text-gray-400 hover:bg-gray-100 hover:text-ink flex items-center justify-center"><X size={14} /></button>
-                </div>
-              ))}
-              {conds.length < 2 && (
-                <button type="button" className="text-sm text-primary flex items-center gap-1.5 px-1 h-7" onClick={() => setConds([...conds, conds.some((c) => c.field === 'Property') ? { field: 'Status', value: 'Arriving this week' } : { field: 'Property', value: 'Ustinov College' }])}><Plus size={13} /> Add a condition</button>
-              )}
-              {!conds.length && <div className="text-sm text-gray-500 px-1">Everyone in every property</div>}
-            </div>
-            <p className="text-xs text-gray-500 mt-2 flex items-center gap-1.5"><Pill tone="blue">{count.toLocaleString('en-GB')} residents</Pill> match today; anyone added before sending gets it too</p>
-          </div>
-          <div>
-            <div className="text-sm font-medium text-gray-700 mb-1.5">Send by</div>
-            <div className="grid grid-cols-3 gap-2">
-              {/* Each channel has its own tone, so the three read apart at a glance. */}
-              {([['email', 'Email', Envelope, 'blue'], ['portal', 'Portal', DeviceMobile, 'purple'], ['sms', 'SMS', ChatText, 'green']] as const).map(([k, l, I, tone]) => (
-                <div key={k} className="h-11 rounded-xl border border-line pl-2 pr-3 flex items-center gap-2.5 text-sm">
-                  <IconTile icon={I} tone={tone} size={28} /><span className="flex-1 font-medium">{l}</span>
-                  <Switch label={l} checked={channels[k]} onChange={(v) => { setChannels({ ...channels, [k]: v }); if (k === 'sms' && v) toast('SMS is for urgent notices', { description: 'It costs 4p a message.' }); }} />
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <div className="flex items-center mb-1.5"><span className="text-sm font-medium text-gray-700">Message</span>
-              <span className="ml-auto flex items-center gap-1 text-xs text-gray-500">Insert {['{first name}', '{arrival slot}', '{room}'].map((t) => <button key={t} type="button" onClick={() => insert(t)} className="h-6 px-1.5 rounded-md font-mono text-xs bg-[#2563EB1A] text-[#1D4ED8] hover:bg-[#2563EB29]">{t}</button>)}</span>
-            </div>
-            <textarea ref={bodyRef} rows={8} value={body} onChange={(e) => setBody(e.target.value)} className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-sm leading-relaxed outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 placeholder:text-gray-400" placeholder="Write to residents. Use {first name} to greet each one." />
-          </div>
+    <UIDialog open onOpenChange={(o) => { if (!o) close(); }}>
+      <DialogContent aria-describedby={undefined} onOpenAutoFocus={(ev) => { ev.preventDefault(); (ev.currentTarget as HTMLElement | null)?.focus(); }} className="max-w-[1000px] h-[min(800px,calc(100vh-32px))] max-h-none">
+        <div className="h-14 shrink-0 border-b border-[#E5E5E5] pl-6 pr-4 flex items-center gap-3">
+          <DialogTitle className="flex-1 text-base leading-5 font-medium text-[#0A0A0A]">{draft ? 'Edit notice' : 'Post a notice'}</DialogTitle>
+          <button type="button" aria-label="Close" onClick={close} className="size-7 shrink-0 rounded-lg border border-[#E5E5E5] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)] text-[#0A0A0A] hover:bg-[#F5F5F5] flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-ring"><X size={16} /></button>
         </div>
-        <aside className="w-[380px] shrink-0 border-l border-[#E5E5E5] bg-[#FAFAFA] overflow-auto p-6 flex flex-col gap-4">
-          <div className="flex items-center"><span className="text-sm text-[#737373] whitespace-nowrap">As Amira Rahman</span>
-            <div className="ml-auto"><Tabs value={view} onChange={setView} variant="segmented" tabs={[{ id: 'Email', label: 'Email' }, { id: 'Portal', label: 'Portal' }]} /></div></div>
-          <ACard title="Preview"><div className="p-4">
-            <div className="flex items-center gap-2 text-sm font-medium"><span className="size-5 rounded-md bg-[#4F46E5] text-white text-[11px] font-semibold flex items-center justify-center">D</span>Durham Residences{view === 'Portal' && <span className="ml-auto text-xs text-gray-400 font-normal">Pinned</span>}</div>
-            <div className="text-sm font-semibold mt-3">{title || 'Untitled notice'}</div>
-            <div className="text-sm text-gray-700 mt-2.5 whitespace-pre-wrap leading-relaxed">
-              {body ? shown.map((s, i) => (i % 2 ? <b key={i} className="font-semibold">{s}</b> : <Fragment key={i}>{s}</Fragment>)) : <span className="text-gray-400">Your message shows here, with merge fields filled in.</span>}
-            </div>
-          </div></ACard>
-        </aside>
-      </div>
-          <FooterZone.Provider value><div className="h-16 shrink-0 border-t border-[#E5E5E5] px-6 flex items-center gap-2">
-            <Button variant="ghost" onClick={close}>Cancel</Button>
-            <div className="ml-auto flex items-center gap-2">
-              <Button icon={null} onClick={saveDraft}>Save draft</Button>
-              <Button variant="primary" icon={null} onClick={() => valid() && setScheduling(true)}>Schedule</Button>
-            </div>
-          </div></FooterZone.Provider>
-        </DialogContent>
-      </UIDialog>
-      <ScheduleDialog open={scheduling} onClose={() => setScheduling(false)} count={count} hall={hall} channels={channels} onSchedule={schedule} />
-    </>
-  );
-}
-
-const NOW_TIME = '11:20';
-const TIMES = ['07:30', '08:00', '09:00', '12:00', '18:00', '22:30'];
-function ScheduleDialog({ open, onClose, count, hall, channels, onSchedule }: { open: boolean; onClose: () => void; count: number; hall: string; channels: Channels; onSchedule: (when: string, o: { urgent: boolean; sendNow: boolean; pinned?: string }) => void }) {
-  const [date, setDate] = useState('Wed 16 Sep');
-  const [time, setTime] = useState('09:00');
-  const [pin, setPin] = useState(true);
-  /* It is 11:20 on Tue 15 Sep in the prototype: earlier times today have already gone. */
-  const past = (d: string, t: string) => d === 'Today' && t < NOW_TIME;
-  const pickDate = (d: string) => { setDate(d); if (past(d, time)) setTime(TIMES.find((t) => !past(d, t))!); };
-  const [urgent, setUrgent] = useState(false);
-  const quiet = useMemo(() => { const h = Number(time.slice(0, 2)); return h >= 21 || h < 8; }, [time]);
-  const by = [channels.email && 'email', channels.portal && 'the resident portal', channels.sms && 'SMS'].filter(Boolean).join(' and ') || 'no channel yet';
-  const sendNow = quiet && urgent && date === 'Today';
-  const when = quiet && !urgent ? (date === 'Today' ? 'Wed 16 Sep, 08:00' : `${date}, 08:00 (next morning)`) : `${date}, ${time}`;
-  return (
-    <Modal open={open} onClose={onClose} title="Schedule the notice" sub={`${count.toLocaleString('en-GB')} residents${hall === 'All properties' ? ' in every property' : ` at ${hall}`}, by ${by}.`}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={sendNow ? PaperPlaneTilt : Clock} onClick={() => onSchedule(sendNow ? `Today ${time}` : when, { urgent: quiet && urgent, sendNow, pinned: pin ? 'Sat 19 Sep' : undefined })}>{sendNow ? 'Send now' : 'Schedule'}</Button></>}>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Date"><Select value={date} onChange={(e) => pickDate(e.target.value)}>{['Today', 'Wed 16 Sep', 'Thu 17 Sep', 'Fri 18 Sep'].map((d) => <option key={d}>{d}</option>)}</Select></Field>
-        <Field label="Time" hint={date === 'Today' ? `It’s ${NOW_TIME} now` : undefined}><Select value={time} onChange={(e) => setTime(e.target.value)}>{TIMES.map((t) => <option key={t} disabled={past(date, t)}>{t}</option>)}</Select></Field>
-      </div>
-      <CheckBox checked={pin} onChange={setPin} label="Pin it on the resident portal until Sat 19 Sep" />
-      {quiet ? (
-        <>
-          <Note tone="amber" icon={Moon} title={`${time} is inside quiet hours (21:00–08:00)`}>{urgent ? 'It goes at once, marked urgent.' : 'It goes at 08:00 the next morning.'}</Note>
-          <ToggleRow title="Urgent · send in quiet hours" sub="Only for safety and service outages" checked={urgent} onChange={setUrgent} />
-        </>
-      ) : <Note tone="grey" icon={Moon} title="Quiet hours are 21:00–08:00" />}
-    </Modal>
+        <div className="flex-1 min-h-0 flex">
+          <div className="flex-1 min-w-0 overflow-auto px-6 py-5 space-y-3">
+            <SheetSection title="Send to" action={<Pill tone="blue">{count.toLocaleString('en-GB')} residents</Pill>}>
+              <div className="space-y-4">
+                <div role="radiogroup" aria-label="Send to" className="grid grid-cols-3 gap-2">
+                  {([['A hall, block or floor', 'A property', Buildings, audienceCount(hall, 'All residents')], ['A campus', 'A campus', GraduationCap, CAMPUSES[campus]], ['All halls', 'All halls', Globe, audienceCount('All properties', 'All residents')]] as const).map(([o, label, I, n]) => {
+                    const on = sendTo === o;
+                    return (
+                      <button key={o} type="button" role="radio" aria-checked={on} onClick={() => setSendTo(o)}
+                        className={cx('relative text-left rounded-xl border bg-white p-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/25', on ? 'border-primary ring-1 ring-primary bg-[#F5F9FF]' : 'border-[#E5E5E5] hover:bg-gray-50')}>
+                        <I size={18} weight={on ? 'fill' : 'regular'} className={on ? 'text-primary' : 'text-[#737373]'} />
+                        <span className={cx('absolute top-3 right-3 size-4 rounded-full bg-white', on ? 'border-[5px] border-primary' : 'border border-gray-300')} />
+                        <span className="block mt-3 text-sm font-medium text-[#0A0A0A]">{label}</span>
+                        <span className="block text-xs text-[#737373]">Up to {n.toLocaleString('en-GB')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {sendTo === 'A hall, block or floor' && (
+                  <div className="grid grid-cols-2 gap-3 items-start">
+                    <Field label="Property"><Select value={hall} onChange={(x) => pickHall(x.target.value)}>{HALLS.slice(1).map((h) => <option key={h} value={h}>{h}</option>)}</Select></Field>
+                    <Field label="Block or floor"><Select value={whereIn} onChange={(x) => setWhereIn(x.target.value)}>{WHERE_IN.map((w) => <option key={w} value={w}>{w}</option>)}</Select></Field>
+                  </div>
+                )}
+                {sendTo === 'A campus' && (
+                  <Field label="Campus"><Select value={campus} onChange={(x) => setCampus(x.target.value)}>{Object.keys(CAMPUSES).map((c) => <option key={c} value={c}>{c}</option>)}</Select></Field>
+                )}
+                <p className="text-xs text-[#737373]">Residents in residence only, each counted once.</p>
+              </div>
+            </SheetSection>
+            <SheetSection title="Notice">
+              <div className="space-y-4">
+                <Field label="Title" hint={`${title.length} / 100`} error={e('title')}><Input maxLength={100} value={title} onChange={(x) => setTitle(x.target.value)} placeholder="e.g. Water off in Block C, Thursday 9–11" /></Field>
+                <Field label="Message" hint={`${body.length.toLocaleString('en-GB')} / 2,000`} error={e('body')}><Textarea rows={5} maxLength={2000} value={body} onChange={(x) => setBody(x.target.value)} placeholder="Plain text. Links and line breaks are fine." /></Field>
+              </div>
+            </SheetSection>
+            <SheetSection title="When it shows">
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 items-start">
+                  <Field label="Show from"><Select value={starts} onChange={(x) => setStarts(x.target.value)}>{STARTS.map((s0) => <option key={s0} value={s0}>{s0}</option>)}</Select></Field>
+                  <Field label="Show until" error={e('ends')}><DateTimeField ariaLabel="Show until" value={endsAt} today={TODAY_PROTO} invalid={!!e('ends')} onChange={(v) => { setEndsAt(v); setEndsTouched(true); }} /></Field>
+                </div>
+                <Field label="Posted as">
+                  <Select value={poster} disabled={sendTo === 'All halls'} onChange={(x) => setPostedAs(x.target.value)}>
+                    {sendTo === 'All halls' ? <option value={ACC_OFFICE}>{ACC_OFFICE}</option> : [deskOf(hall), ACC_OFFICE].map((o) => <option key={o} value={o}>{o}</option>)}
+                  </Select>
+                </Field>
+              </div>
+            </SheetSection>
+          </div>
+          <aside className="w-[380px] shrink-0 border-l border-[#E5E5E5] bg-[#FAFAFA] overflow-auto p-6 flex flex-col gap-4">
+            <div className="flex items-center"><span className="text-sm text-[#737373] whitespace-nowrap">As Amira Rahman</span>
+              <div className="ml-auto"><Tabs value={view} onChange={setView} variant="segmented" tabs={[{ id: 'Portal', label: 'Portal' }, { id: 'Email', label: 'Email' }]} /></div></div>
+            <ACard title="Preview"><div className="p-4">
+              <div className="flex items-center gap-2 text-sm font-medium"><span className="size-5 rounded-md bg-[#4F46E5] text-white text-[11px] font-semibold flex items-center justify-center">D</span>Durham Residences
+                {view === 'Portal' && <span className="ml-auto flex items-center gap-1.5"><Pill tone="grey">{tag}</Pill><Pill tone="blue">New</Pill></span>}</div>
+              {view === 'Email' && <div className="mt-3 text-xs text-[#737373]">From {poster} · to {count.toLocaleString('en-GB')} residents</div>}
+              <div className="text-sm font-semibold mt-3 break-words">{title || 'Untitled notice'}</div>
+              <div className="text-sm text-gray-700 mt-2.5 whitespace-pre-wrap leading-relaxed break-words">{message}</div>
+              {view === 'Portal' && <div className="text-xs text-[#737373] mt-3">{poster} · showing until {ends || '…'}</div>}
+            </div></ACard>
+            <p className="text-xs leading-4 text-[#737373]">Shows in the portal and goes by email, one per person.</p>
+          </aside>
+        </div>
+        <FooterZone.Provider value><div className="h-16 shrink-0 border-t border-[#E5E5E5] px-6 flex items-center gap-2">
+          <Button variant="ghost" onClick={saveDraft}>Save draft</Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Button onClick={close}>Cancel</Button>
+            <Button variant="primary" icon={null} onClick={post}>{starts === 'Now' ? 'Post notice' : 'Schedule notice'}</Button>
+          </div>
+        </div></FooterZone.Provider>
+      </DialogContent>
+    </UIDialog>
   );
 }
 
@@ -288,7 +305,7 @@ function NoticeSheet({ n, onClose , nav: sheetNav }: { nav?: SheetNav;  n: Notic
           facts={scheduled
             ? [['Audience', fmt(n.count)], ['Property', n.hall], ['Channels', chans]]
             : [['Delivered', fmt(n.count - bounced)], ['Opened', `${n.opened ?? 0}%`, (n.opened ?? 0) >= 60 ? 'green' : 'amber'], ['Bounced', String(bounced), bounced ? 'red' : undefined]]}>
-          {n.status === 'Sent' ? <Pill tone="green">Sent</Pill> : n.status === 'Scheduled' ? <Pill tone="blue">Scheduled</Pill> : <Pill tone="grey">Draft</Pill>}
+          {n.status === 'Sent' ? <Pill tone="green">Sent</Pill> : n.status === 'Scheduled' ? <Pill tone="blue">Scheduled</Pill> : n.status === 'Ended' ? <Pill tone="purple">Ended</Pill> : <Pill tone="grey">Draft</Pill>}
           {n.urgent && <Pill tone="red">Urgent</Pill>}
         </SheetHero>
         <div className="-mx-5 mb-5">

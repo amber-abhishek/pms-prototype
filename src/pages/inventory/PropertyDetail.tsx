@@ -833,7 +833,7 @@ export function EditSheet({ p, which, onClose }: { p: Property; which: null | 'b
     <SheetSection key="details" title="Details">
       <div className="space-y-4">
         <Field label="Property name"><Input value={name} onChange={(e) => setName(e.target.value)} /><FieldErr>{nameErr}</FieldErr></Field>
-        <Field label="Inventory number" hint="Optional"><Input className="font-mono" value={invNo} onChange={(e) => setInvNo(e.target.value)} /></Field>
+        <Field label="Inventory number (optional)"><Input className="font-mono" value={invNo} onChange={(e) => setInvNo(e.target.value)} /></Field>
         <Field label="Location"><Input value={p.campus} disabled /></Field>
         {/* Read-only like Campus, so it sits with it as a field rather than a label/value row in its own card. */}
         <Field label="Layout" hint="Can’t change once rooms are built"><Input value={layoutOf(p)} disabled /></Field>
@@ -844,7 +844,7 @@ export function EditSheet({ p, which, onClose }: { p: Property; which: null | 'b
     <SheetSection key="location" title="Address">
       <div className="space-y-4">
         <Field label="Address"><Input value={address} onChange={(e) => setAddress(e.target.value)} /></Field>
-        <Field label="Zone" hint="Optional"><Input value={zone} onChange={(e) => setZone(e.target.value)} /></Field>
+        <Field label="Zone (optional)"><Input value={zone} onChange={(e) => setZone(e.target.value)} /></Field>
       </div>
     </SheetSection>
   );

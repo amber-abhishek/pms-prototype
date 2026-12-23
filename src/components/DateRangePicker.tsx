@@ -27,7 +27,7 @@ const TODAY = utc(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
 /** One month of days, Monday first, in the app's style: month name with ‹ ›, mono weekday letters, the picked day a
  *  blue square, today a small dot. Days between `from` and `to` (when given) sit on a light blue band. */
-function MonthCalendar({ value, onPick, from, to }: { value: Date; onPick: (d: Date) => void; from?: Date; to?: Date }) {
+export function MonthCalendar({ value, onPick, from, to, min }: { value: Date; onPick: (d: Date) => void; from?: Date; to?: Date; /** Days before this can't be picked. */ min?: Date }) {
   const [month, setMonth] = useState(utc(value.getUTCFullYear(), value.getUTCMonth(), 1));
   const y = month.getUTCFullYear(), m = month.getUTCMonth();
   const lead = (month.getUTCDay() + 6) % 7;
@@ -51,12 +51,13 @@ function MonthCalendar({ value, onPick, from, to }: { value: Date; onPick: (d: D
         <div role="grid" aria-label={`${MONTH[m]} ${y}`} className="grid grid-cols-7 gap-y-0.5">
           {days.slice(0, weeks * 7).map((x) => {
             const t = x.getTime(), out = x.getUTCMonth() !== m, on = t === value.getTime(), today = t === TODAY.getTime();
+            const past = !!min && x < min;
             const band = !!from && !!to && x >= from && x <= to && !on;
             return (
               <div key={t} className={cx('h-8 flex items-center justify-center', band && 'bg-[#EFF6FF]')}>
-                <button type="button" aria-label={fmtDay(x)} aria-pressed={on} onClick={() => onPick(x)}
+                <button type="button" aria-label={fmtDay(x)} aria-pressed={on} disabled={past} onClick={() => onPick(x)}
                   className={cx('relative size-8 rounded-lg text-sm tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    on ? 'bg-[#2563EB] text-white font-medium' : out ? 'text-[#A3A3A3] hover:bg-[#F5F5F5]' : band ? 'text-[#1E40AF] hover:bg-[#DBEAFE]' : 'text-[#0A0A0A] hover:bg-[#F5F5F5]')}>
+                    on ? 'bg-[#2563EB] text-white font-medium' : past ? 'text-[#D4D4D4] cursor-not-allowed' : out ? 'text-[#A3A3A3] hover:bg-[#F5F5F5]' : band ? 'text-[#1E40AF] hover:bg-[#DBEAFE]' : 'text-[#0A0A0A] hover:bg-[#F5F5F5]')}>
                   {x.getUTCDate()}
                   {today && <span aria-hidden className={cx('absolute bottom-1 left-1/2 -translate-x-1/2 size-1 rounded-full', on ? 'bg-white' : 'bg-[#2563EB]')} />}
                 </button>

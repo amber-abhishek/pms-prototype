@@ -1,38 +1,47 @@
 import { cloneElement, isValidElement, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowUp, Bell, Check, CheckCircle, CircleDashed, Drop, Envelope, FileText, Fan, HardHat, ImageSquare, Key, Lamp, LightbulbFilament, LightningSlash, Lock,
-  Minus, PaperPlaneTilt, PawPrint, Plus, RadioButton, ArrowCounterClockwise, Shower, Siren, Snowflake, SpinnerGap, Thermometer, Timer, Toilet, User, UserMinus, UserPlus, WarningCircle, WashingMachine, WifiSlash, Wind, Wrench, Door, Package, Fire, type Icon,
+  Minus, PaperPlaneTilt, PawPrint, Plus, RadioButton, ArrowCounterClockwise, Shower, Siren, Snowflake, SpinnerGap, Thermometer, Timer, Toilet, User, UserMinus, UserPlus, WarningCircle, WashingMachine, WifiSlash, Wind, Wrench, Door, Fire, type Icon,
 } from '../../components/icons';
 import { toast } from 'sonner';
 import { useDb } from '../../data/store';
-import { fmtSla, useRms, type Fault, type FaultIcon, type FaultStatus, type Priority } from '../../data/residents';
-import { PersonName, Avatar, Button, Card, Empty, Field, FilterButton, inFilter, type Filters, Input, Note, Pill, SearchInput, Select, Sheet, SheetHero, SheetRow, SheetSection, Table, Textarea, Toolbar, cx, listNav, type SheetNav } from '../../components/ui';
+import { fmtSla, hallShort, useRms, type Fault, type FaultIcon, type FaultStatus, type Priority } from '../../data/residents';
+import { PRIORITY_OF, faultCategory, useSetup, type Category } from '../../data/setup';
+import { Check as CheckBox, PersonName, Avatar, Button, Card, Empty, Field, FilterButton, inFilter, type Filters, Input, Note, Pill, SearchInput, Select, Sheet, SheetHero, SheetRow, SheetSection, Table, Textarea, Toolbar, listNav, type SheetNav } from '../../components/ui';
 import { Tabs as UITabs, TabsList, TabsTrigger } from '../../components/shadcn/tabs';
 import { MaintenanceBoard } from './MaintenanceBoard';
-import { LineTabs, PanelModal } from '../inventory/common';
-import { KV, Modal, Panel, Person, Photo, RHeader, RadioRow, Timeline, ToggleRow, undoToast, useOnce } from './kit';
+import { LineTabs, PanelModal, Seg } from '../inventory/common';
+import { KV, Modal, Panel, RadioInline, ResidentCombo, Person, Photo, RHeader, RadioRow, Timeline, ToggleRow, undoToast, useOnce } from './kit';
 
 const faultIcon: Record<FaultIcon, Icon> = {
   leak: Drop, power: LightningSlash, lock: Lock, shower: Shower, lamp: Lamp, wifi: WifiSlash, cold: Thermometer, window: Wind, fan: Fan, toilet: Toilet,
   light: LightbulbFilament, laundry: WashingMachine, mould: Drop, wardrobe: Door, fridge: Snowflake, blind: Wind, alarm: Bell, hot: Fire,
 };
 export const PriorityPill = ({ p }: { p: Priority }) => (p === 'Urgent' ? <Pill tone="red" icon={Siren}>Urgent</Pill> : p === 'High' ? <Pill tone="orange" icon={ArrowUp}>High</Pill> : <Pill tone="grey" icon={Minus}>Normal</Pill>);
-function Assignee({ name }: { name?: string }) {
-  if (!name) return <span className="text-xs text-[#737373]">Not assigned</span>;
-  return <span className="flex items-center gap-2"><Avatar name={name} size={20} />{name}</span>;
+/* Repairs table (RMS PRD R5.3, Figma 4383:20149): the seed keeps its old fields; these map them to the PRD's words. */
+const repairRef = (x: Fault) => `RP-${(x.ref.match(/\d+/)?.[0] ?? '0').padStart(6, '0')}`;
+const refNo = (x: Fault) => Number(x.ref.match(/\d+/)?.[0] ?? 0);
+const PRIORITY_PRD: Record<Priority, [string, 'red' | 'orange' | 'grey', number]> = { Urgent: ['Emergency', 'red', 0], High: ['Urgent', 'orange', 1], Normal: ['Routine', 'grey', 2] };
+/* PRD repair categories (R9.2) live in the Setup store; the seed's older labels map onto them (faultCategory). */
+const categoryOf = (x: Fault, cats: Category[]) => { const c = faultCategory(x.category); return cats.some((k) => k.name === c) ? c : 'Something else'; };
+/* Outside firms in the seed's assignee names: for those the repair has an outside contractor and no staff assignee. */
+const FIRMS = ['Northern Heating', 'Estates helpdesk', 'IT team'];
+const contractorOf = (x: Fault) => x.contractor ?? (x.assignee && FIRMS.includes(x.assignee) ? x.assignee : undefined);
+const visitOf = (x: Fault) => x.visit ?? (x.status === 'New' && !x.assignee ? undefined : ['Tue 12 Oct, morning', 'Wed 13 Oct, 14:00', 'Thu 14 Oct, afternoon'][refNo(x) % 3]);
+
+function StageCell({ x }: { x: Fault }) {
+  if (x.status === 'On hold') return <Pill tone="purple">On hold</Pill>;
+  if (x.status === 'Fixed') return <Pill tone="green">Resolved</Pill>;
+  if (x.status === 'In progress') return <Pill tone="amber">In progress</Pill>;
+  return x.assignee ? <Pill tone="blue">Assigned</Pill> : <Pill tone="blue">New</Pill>;
 }
-function Sla({ f }: { f: Fault }) {
-  if (f.status === 'Fixed') return <span className="text-xs font-medium text-gray-500 flex items-center gap-1.5"><CheckCircle size={13} className="text-[#0B8A4C]" />Fixed in {f.fixedIn}</span>;
-  if (f.status === 'Waiting on parts') return <span className="text-xs font-medium text-gray-500 flex items-center gap-1.5"><Timer size={13} />Waiting on parts</span>;
-  const late = f.slaMins < 0;
-  const hot = late || f.priority === 'Urgent';
-  return <span className={cx('text-xs font-medium flex items-center gap-1.5', hot ? (late || f.slaMins < 360 ? 'text-[#B91C1C]' : 'text-[#C2410C]') : 'text-gray-500')}><Timer size={13} />{late ? `Breached ${fmtSla(f.slaMins)} ago` : `Due in ${fmtSla(f.slaMins)}`}</span>;
-}
+/** How long ago it was reported (dummy, from the reference: newer references are more recent). */
+const reportedAgo = (x: Fault) => { const h = Math.max(1, (211 - refNo(x)) * 3); return h < 24 ? `${h} h` : `${Math.round(h / 24)} d`; };
 
 /* ---------------- List: 3022, 3121 (empty), 3214 ---------------- */
-const STATUSES: FaultStatus[] = ['New', 'In progress', 'Waiting on parts', 'Fixed'];
-const pastSla = (x: Fault) => x.slaMins < 0 && x.status !== 'Waiting on parts' && x.status !== 'Fixed';
+const STATUSES: FaultStatus[] = ['New', 'In progress', 'On hold', 'Fixed'];
+const pastSla = (x: Fault) => x.slaMins < 0 && x.status !== 'On hold' && x.status !== 'Fixed';
 
 export function MaintenanceList() {
   const [sp, setSp] = useSearchParams();
@@ -45,8 +54,7 @@ export function MaintenanceList() {
   const setView = (v: string) => setSp((p) => { const n = new URLSearchParams(p); if (v === 'board') n.set('view', 'board'); else n.delete('view'); return n; }, { replace: true });
   const [q, setQ] = useState('');
   const faults = useRms((s) => s.faults);
-  const [f, setF] = useState<Filters>({ status: ['New', 'In progress', 'Waiting on parts'] });
-  const [slaFirst, setSlaFirst] = useState(true);
+  const [f, setF] = useState<Filters>({ status: ['New', 'In progress', 'On hold'] });
   const [logging, setLogging] = useState(() => sp.get('log') === '1');
   const [contractors, setContractors] = useState(false);
   const hallOf = (x: Fault) => x.where.split(' · ')[0];
@@ -57,25 +65,23 @@ export function MaintenanceList() {
     && (!needle || [x.ref, x.title, x.where, x.reporter ?? ''].some((v) => v.toLowerCase().includes(needle))));
   const rows = useMemo(() => {
     const r = scoped.filter((x) => inFilter(f.status, x.status));
-    const key = (x: Fault) => (x.status === 'Waiting on parts' ? 1e9 : x.slaMins);
-    /* Deadline sorts both ways (2026-11-30): soonest first, or latest first. It used to flip to Ref, newest first, and
-       the arrow left Deadline for good. Waiting on parts (paused) stays last either way. */
-    return [...r].sort((a, b) => { const pa = a.status === 'Waiting on parts', pb = b.status === 'Waiting on parts'; if (pa !== pb) return pa ? 1 : -1; return (key(a) - key(b)) * (slaFirst ? 1 : -1); });
-  }, [scoped, f.status, slaFirst]);
+    /* Emergency, Urgent, Routine, then oldest first (PRD R5.3). */
+    return [...r].sort((a, b) => PRIORITY_PRD[a.priority][2] - PRIORITY_PRD[b.priority][2] || refNo(a) - refNo(b));
+  }, [scoped, f.status]);
   /* Links from Home and elsewhere (?open=<id>) open the job in the side sheet over the board. */
   if (open) return <Navigate to={`/residents/maintenance?job=${open}`} replace />;
   return (
     <>
-      <RHeader icon={Wrench} crumbs={[['Residents']]} title="Maintenance">
+      <RHeader icon={Wrench} crumbs={[['Residents']]} title="Repairs">
         {/* V3 (Figma 3918:47856): the Table/Board switch is a page-level choice, so it sits in the header, with its labels. */}
         <Button icon={HardHat} onClick={() => setContractors(true)}>Contractors</Button>
-        <Button variant="primary" icon={Plus} onClick={() => setLogging(true)}>Log a fault</Button>
+        <Button variant="primary" icon={Plus} onClick={() => setLogging(true)}>Log a repair</Button>
       </RHeader>
       {/* Toolbar: search on the left; the filters and the Table/Board switch together on the right. */}
       {faults.length > 0 && (
         <Toolbar right={<>
           <FilterButton value={f} onChange={setF} defs={[
-            ...(view === 'table' ? [{ id: 'status', label: 'Status', options: STATUSES, tones: { New: 'blue', 'In progress': 'amber', 'Waiting on parts': 'purple', Fixed: 'green' } as const }] : []),
+            ...(view === 'table' ? [{ id: 'status', label: 'Status', options: STATUSES, tones: { New: 'blue', 'In progress': 'amber', 'On hold': 'purple', Fixed: 'green' } as const }] : []),
             { id: 'priority', label: 'Priority', options: ['Urgent', 'High', 'Normal'], tones: { Urgent: 'red', High: 'orange', Normal: 'grey' } },
             { id: 'sla', label: 'Deadline', options: ['Overdue', 'On time'], tones: { Overdue: 'red', 'On time': 'green' } },
             { id: 'hall', label: 'Property', options: ['Ustinov', 'Collingwood', 'Van Mildert', 'St Mary’s', 'Josephine Butler'] },
@@ -92,15 +98,16 @@ export function MaintenanceList() {
         </Toolbar>
       )}
       {view === 'board' ? <MaintenanceBoard faults={scoped} onLog={() => setLogging(true)} selected={job} onOpen={setJob} /> : (
-      <Table rows={rows} onRow={(x) => setJob(x.id)} selected={job ?? undefined} sort={{ key: 's', dir: slaFirst ? 'asc' : 'desc', onToggle: () => setSlaFirst((v) => !v) }} footer={false} columns={false}
-        empty={<Empty art="faults" icon={Wrench} title={faults.length ? 'No faults match' : 'No faults yet'} sub={faults.length ? 'Try another search or clear the filters.' : 'Faults residents report show here.'} action={<Button icon={Plus} onClick={() => setLogging(true)}>Log a fault</Button>} />}
+      <Table rows={rows} onRow={(x) => setJob(x.id)} selected={job ?? undefined} footer={false} columns={false}
+        empty={<Empty art="faults" icon={Wrench} title={faults.length ? 'No faults match' : 'No faults yet'} sub={faults.length ? 'Try another search or clear the filters.' : 'Faults residents report show here.'} action={<Button icon={Plus} onClick={() => setLogging(true)}>Log a repair</Button>} />}
         cols={[
-          { key: 'r', label: 'Ref', className: 'w-[90px]', render: (x) => <span className="font-mono text-[#737373]">{x.ref}</span> },
-          { key: 't', label: 'Fault', render: (x) => { const I = faultIcon[x.icon]; return <span className="flex items-center gap-2 font-medium"><I size={14} className="text-gray-500" />{x.title}</span>; } },
-          { key: 'w', label: 'Where', render: (x) => <span className="text-gray-500">{x.where}</span> },
-          { key: 'p', label: 'Priority', render: (x) => <PriorityPill p={x.priority} /> },
-          { key: 's', label: 'Deadline', render: (x) => <Sla f={x} /> },
-          { key: 'a', label: 'Assigned', render: (x) => <Assignee name={x.assignee} /> },
+          { key: 'r', label: 'Ref', className: 'w-[120px]', render: (x) => <span className="font-mono text-[#737373] whitespace-nowrap">{repairRef(x)}</span> },
+          { key: 't', label: 'Repair', render: (x) => <span className="block font-medium truncate whitespace-nowrap">{x.title}</span> },
+          { key: 'w', label: 'Where', render: (x) => <span className="block text-gray-500 truncate whitespace-nowrap">{x.where.replace(/ · /g, ' › ')}</span> },
+          { key: 'p', label: 'Priority', className: 'w-[112px]', render: (x) => { const [l, t] = PRIORITY_PRD[x.priority]; return <Pill tone={t}>{l}</Pill>; } },
+          { key: 's', label: 'Stage', className: 'w-[128px]', render: (x) => <StageCell x={x} /> },
+          { key: 'a', label: 'Assigned', className: 'w-[168px]', render: (x) => (x.assignee ? <span className="flex items-center gap-2 min-w-0 whitespace-nowrap"><Avatar name={x.assignee} size={20} /><span className="truncate">{x.assignee}</span></span> : <span className="text-[#737373]">Unassigned</span>) },
+          { key: 'd', label: 'Reported', className: 'w-[96px]', render: (x) => <span className="text-gray-500 whitespace-nowrap">{reportedAgo(x)}</span> },
         ]} />
       )}
       <LogFault open={logging} onClose={() => setLogging(false)} />
@@ -110,46 +117,88 @@ export function MaintenanceList() {
   );
 }
 
+/* Log a repair (RMS PRD R5.2, Figma 4383:21014): for a resident or for a shared area, how it was reported, category
+   with its default priority, what's wrong, and entry permission when it's in a resident's room. */
+const HOW_REPORTED = ['Phone', 'Walk-in', 'Email', 'Staff found it'] as const;
+const HALLS = ['Ustinov', 'Collingwood', 'Van Mildert', 'St Mary’s', 'Josephine Butler'];
 function LogFault({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { patch } = useRms();
   const residents = useRms((s) => s.residents);
-  const nav = useNavigate();
+  /* Only switched-on categories can be picked for a new repair (R9.2). */
+  const categories = useSetup((s) => s.categories).filter((c) => c.on);
   const once = useOnce();
-  const [title, setTitle] = useState('');
+  const [forWho, setForWho] = useState<'A resident' | 'A shared area'>('A resident');
   const [who, setWho] = useState('');
-  const [where, setWhere] = useState('');
+  const [hall, setHall] = useState('');
+  const [spot, setSpot] = useState('');
+  const [how, setHow] = useState<(typeof HOW_REPORTED)[number]>('Phone');
+  const [category, setCategory] = useState('');
   const [priority, setPriority] = useState<Priority>('Normal');
   const [desc, setDesc] = useState('');
+  const [entry, setEntry] = useState(true);
+  const [tried, setTried] = useState(false);
+  const r = residents.find((x) => x.id === who);
+  const text = desc.trim();
+  const errs = {
+    who: forWho === 'A resident' && !r ? 'Choose the resident' : undefined,
+    hall: forWho === 'A shared area' && !hall ? 'Choose the property' : undefined,
+    category: !category ? 'Choose a category' : undefined,
+    desc: text.length < 10 ? 'Say what’s wrong in at least 10 characters' : undefined,
+  };
+  const reset = () => { setForWho('A resident'); setWho(''); setHall(''); setSpot(''); setHow('Phone'); setCategory(''); setPriority('Normal'); setDesc(''); setEntry(true); setTried(false); };
+  const close = () => { reset(); onClose(); };
+  const pickCategory = (c: string) => { setCategory(c); setPriority(PRIORITY_OF(c)); };
   const submit = () => once(() => {
-    const r = residents.find((x) => x.name === who);
-    const place = r ? `${r.hall.replace(' College', '')} · ${r.room}` : where.trim();
-    if (!title.trim() || !place) { toast.error('Add the fault and where it is'); return; }
+    setTried(true);
+    if (Object.values(errs).some(Boolean)) return;
+    const place = r ? `${hallShort(r.hall)} · ${r.room}` : [hall, spot.trim()].filter(Boolean).join(' · ');
     const n = 211 + useRms.getState().faults.filter((x) => x.id.startsWith('mn')).length;
     const id = `mn${n}`;
-    patch('faults', (fs) => [{ id, ref: `MT-${n}`, title: title.trim(), icon: 'leak', where: place, priority, category: 'General', slaMins: priority === 'Urgent' ? 1440 : priority === 'High' ? 2880 : 7200, status: 'New', reporter: r?.name ?? 'Arjun Mehta', reporterRoom: r?.room ?? 'Staff', reported: 'Just now', report: desc.trim() || 'Logged by Arjun Mehta at the desk.', stage: 1 }, ...fs]);
-    toast.success(`MT-${n} logged`, { description: `${priority} · deadline clock starts now` });
-    setTitle(''); setWho(''); setWhere(''); setDesc('');
-    onClose();
-    nav(`/residents/maintenance/${id}`);
+    const title = text.split(/[.\n]/)[0].slice(0, 60);
+    const fault: Fault = { id, ref: `MT-${n}`, title, icon: 'leak', where: place, priority, category, slaMins: 7200, status: 'New',
+      reporter: r?.name ?? 'Arjun Mehta', reporterRoom: r?.room ?? 'Staff', reported: 'Just now', report: `${text}${r ? ` · ${entry ? 'Staff can go in if no one is there' : 'Only when the resident is in'}` : ''} · reported by ${how.toLowerCase()}`, stage: 1 };
+    patch('faults', (fs) => [fault, ...fs]);
+    toast.success(`${repairRef(fault)} logged`, { description: r ? `${r.name.split(' ')[0]} gets an email with the reference.` : `${PRIORITY_PRD[priority][0]} · ${category}` });
+    close();
   });
+  const e = (k: keyof typeof errs) => (tried ? errs[k] : undefined);
   return (
-    <PanelModal open={open} onClose={onClose} eyebrow="New fault" width={560}
-      right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} onClick={submit}>Create fault</Button></>}>
-      <SheetSection title="Fault">
+    <PanelModal open={open} onClose={close} eyebrow="Log a repair" width={600}
+      right={<><Button onClick={close}>Cancel</Button><Button variant="primary" icon={null} onClick={submit}>Log repair</Button></>}>
+      <SheetSection title="Who it’s for">
         <div className="space-y-4">
-          <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Shower drains slowly" /></Field>
-          <Field label="What’s wrong"><Textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} /></Field>
+          <Seg className="w-full" value={forWho} onChange={setForWho} options={['A resident', 'A shared area']} />
+          {forWho === 'A resident' ? (
+            <Field label="Resident" error={e('who')}>
+              <ResidentCombo value={who} onChange={setWho} residents={residents} invalid={!!e('who')} />
+            </Field>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 items-start">
+              <Field label="Property" error={e('hall')}><Select value={hall} onChange={(x) => setHall(x.target.value)}><option value="">Choose a property</option>{HALLS.map((h) => <option key={h} value={h}>{h}</option>)}</Select></Field>
+              <Field label="Block, floor or room (optional)"><Input value={spot} onChange={(x) => setSpot(x.target.value)} placeholder="e.g. Block C kitchen" /></Field>
+            </div>
+          )}
+          <Field label="How it was reported"><RadioInline label="How it was reported" value={how} onChange={setHow} options={HOW_REPORTED} /></Field>
         </div>
       </SheetSection>
-      <SheetSection title="Who and where">
+      <SheetSection title="The repair">
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="On behalf of"><Select value={who} onChange={(e) => setWho(e.target.value)}><option value="">Nobody (a shared area)</option>{residents.map((r) => <option key={r.id}>{r.name}</option>)}</Select></Field>
-            <Field label="Priority"><Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>{['Urgent', 'High', 'Normal'].map((p) => <option key={p}>{p}</option>)}</Select></Field>
+          <div className="grid grid-cols-2 gap-3 items-start">
+            <Field label="Category" error={e('category')}><Select value={category} onChange={(x) => pickCategory(x.target.value)}><option value="">Choose a category</option>{categories.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}</Select></Field>
+            <Field label="Priority" hint={category ? (priority === PRIORITY_OF(category) ? 'The category’s default' : 'Changed from the default') : undefined}>
+              <Select value={priority} onChange={(x) => setPriority(x.target.value as Priority)}>{(['Urgent', 'High', 'Normal'] as Priority[]).map((p) => <option key={p} value={p}>{PRIORITY_PRD[p][0]}</option>)}</Select>
+            </Field>
           </div>
-          {!who && <Field label="Where"><Input value={where} onChange={(e) => setWhere(e.target.value)} placeholder="e.g. Collingwood · D kitchen" /></Field>}
+          <Field label="What’s wrong" hint={`${text.length} / 1,000`} error={e('desc')}>
+            <Textarea rows={4} maxLength={1000} value={desc} onChange={(x) => setDesc(x.target.value)} placeholder="e.g. The shower drains slowly and the tray fills up within a minute." />
+          </Field>
         </div>
       </SheetSection>
+      {r && (
+        <SheetSection title="Access">
+          <CheckBox checked={entry} onChange={setEntry} label="Staff can go into the room if no one is there" />
+        </SheetSection>
+      )}
     </PanelModal>
   );
 }
@@ -184,7 +233,7 @@ const genericSteps = (f: Fault) => {
   return [
     { title: `Reported by ${who}`, sub: 'Resident portal', when: f.reported ?? 'Earlier' },
     { title: f.assignee ? `Assigned to ${f.assignee}` : 'Assign someone', sub: f.approvedNote ? 'Out-of-hours call-out approved by Aisha Khan' : f.assignee ? 'Visit booked · resident told by email' : 'Nobody on it yet', when: f.assignee ? 'Today' : undefined },
-    { title: f.status === 'Waiting on parts' ? 'Waiting on parts' : 'On site', sub: f.status === 'Waiting on parts' ? 'Ordered · arrives this week' : 'Logged by the engineer' },
+    { title: f.status === 'On hold' ? 'On hold' : 'On site', sub: f.status === 'On hold' ? 'Ordered · arrives this week' : 'Logged by the engineer' },
     { title: 'Fixed', sub: 'Marked done by the engineer' },
     { title: 'Resident confirms it’s fixed', sub: 'Asked automatically when it is marked done' },
   ].map((x, i) => ({ ...x, done: i < s }));
@@ -231,12 +280,12 @@ function useFaultView(f: Fault) {
   const statusPill = f.status === 'Fixed' ? <Pill tone="green" icon={CheckCircle}>Fixed</Pill>
     : late && !f.assignee ? <Pill tone="red" icon={Timer}>Overdue</Pill>
       : !f.assignee ? <Pill tone="amber" icon={User}>Not assigned</Pill>
-        : f.status === 'Waiting on parts' ? <Pill tone="amber" icon={Package}>Waiting on parts</Pill>
+        : f.status === 'On hold' ? <Pill tone="purple">On hold</Pill>
           : <Pill tone="blue" icon={SpinnerGap}>In progress</Pill>;
   const pills = <><PriorityPill p={f.priority} />{statusPill}<Pill tone="orange" outline>{f.category}</Pill></>;
   const sub = f.status === 'Fixed' && isRad
     ? 'Ustinov College · Block C · 3.14.C · reported by Leo Grant in the resident portal on Mon 21 Sep, 08:12 · fixed in 19h, within the 24h deadline'
-    : f.sub ?? `${f.where} · reported by ${f.reporter ?? 'a resident'} in the resident portal · ${f.status === 'Fixed' ? `fixed in ${f.fixedIn}` : f.status === 'Waiting on parts' ? 'waiting on parts' : `due in ${fmtSla(f.slaMins)}`}`;
+    : f.sub ?? `${f.where} · reported by ${f.reporter ?? 'a resident'} in the resident portal · ${f.status === 'Fixed' ? `fixed in ${f.fixedIn}` : f.status === 'On hold' ? 'waiting on parts' : `due in ${fmtSla(f.slaMins)}`}`;
 
   const overlays = (
     <>
@@ -271,7 +320,7 @@ function FaultSections({ f, v }: { f: Fault; v: FaultView }) {
         {isRad && <div className="flex gap-4 mt-3 text-xs text-gray-500"><span className="flex items-center gap-1.5"><Key size={13} className="text-gray-400" />OK to enter when I’m out</span><span className="flex items-center gap-1.5"><PawPrint size={13} className="text-gray-400" />No pets</span></div>}
       </Card>
       {f.assignee && (
-        <Panel title="Progress" right={f.status === 'Fixed' ? (isRad ? 'fixed in 19h 08m' : `fixed in ${f.fixedIn}`) : f.status === 'Waiting on parts' ? 'Deadline paused' : `${isRad ? '15h' : fmtSla(Math.max(f.slaMins, 0))} left`}>
+        <Panel title="Progress" right={f.status === 'Fixed' ? (isRad ? 'fixed in 19h 08m' : `fixed in ${f.fixedIn}`) : f.status === 'On hold' ? 'Deadline paused' : `${isRad ? '15h' : fmtSla(Math.max(f.slaMins, 0))} left`}>
           <Timeline steps={steps} />
           {f.status !== 'Fixed' && isRad && (f.stage ?? 2) < 5 && <Button size="sm" className="mt-4" icon={Plus} onClick={logUpdate}>Log an update</Button>}
         </Panel>
@@ -299,7 +348,7 @@ function FaultPage({ f }: { f: Fault }) {
   const v = useFaultView(f);
   return (
     <>
-      <RHeader icon={Wrench} crumbs={[['Residents', '/residents'], ['Maintenance', '/residents/maintenance']]} title={f.ref}>
+      <RHeader icon={Wrench} crumbs={[['Residents', '/residents'], ['Repairs', '/residents/maintenance']]} title={f.ref}>
         {v.message}{v.primary}
       </RHeader>
       <div className="flex-1 overflow-auto">
@@ -333,7 +382,7 @@ function PeekSheet({ f, open, onClose , nav }: { nav?: SheetNav;  f: Fault; open
   const statusPill = f.status === 'Fixed' ? <Pill tone="green">Fixed</Pill>
     : v.late && !f.assignee ? <Pill tone="red">Overdue</Pill>
       : !f.assignee ? <Pill tone="amber">Not assigned</Pill>
-        : f.status === 'Waiting on parts' ? <Pill tone="amber">Waiting on parts</Pill>
+        : f.status === 'On hold' ? <Pill tone="purple">On hold</Pill>
           : <Pill tone="blue">In progress</Pill>;
   return (
     <>
@@ -342,7 +391,7 @@ function PeekSheet({ f, open, onClose , nav }: { nav?: SheetNav;  f: Fault; open
         <SheetHero icon={faultIcon[f.icon]} name={f.title}
           meta={`${f.where}${f.reporter ? ` · Reported by ${f.reporter}` : ''}`}
           facts={[
-            ['SLA', f.status === 'Fixed' ? `Fixed in ${f.fixedIn ?? '—'}` : f.status === 'Waiting on parts' ? 'Paused' : f.slaMins < 0 ? `Overdue ${fmtSla(Math.abs(f.slaMins))}` : `${fmtSla(f.slaMins)} left`, f.status !== 'Fixed' && f.status !== 'Waiting on parts' && f.slaMins < 0 ? 'red' : undefined],
+            ['SLA', f.status === 'Fixed' ? `Fixed in ${f.fixedIn ?? '—'}` : f.status === 'On hold' ? 'Paused' : f.slaMins < 0 ? `Overdue ${fmtSla(Math.abs(f.slaMins))}` : `${fmtSla(f.slaMins)} left`, f.status !== 'Fixed' && f.status !== 'On hold' && f.slaMins < 0 ? 'red' : undefined],
             ['Assigned', f.assignee ?? 'Nobody', f.assignee ? undefined : 'amber'],
             ['Logged', f.reported ?? '—'],
           ]}>
@@ -402,7 +451,7 @@ function FaultPanelBody({ f, v, tab }: { f: Fault; v: FaultView; tab: 'overview'
   const prog = [
     { title: 'Logged', sub: `${reporter} · ${f.reported ?? 'Earlier'}`, done: true },
     { title: 'Assigned', sub: f.assignee ? f.assignee : 'Nobody yet', done: !!f.assignee },
-    { title: 'On site', sub: f.status === 'Waiting on parts' ? 'Waiting on parts' : onSite ? 'Engineer on site' : f.assignee ? 'Visit booked' : undefined, done: onSite },
+    { title: 'On site', sub: f.status === 'On hold' ? 'On hold' : onSite ? 'Engineer on site' : f.assignee ? 'Visit booked' : undefined, done: onSite },
     { title: 'Fixed', sub: f.status === 'Fixed' ? `Fixed in ${f.fixedIn ?? '—'}` : undefined, done: f.status === 'Fixed' },
   ];
   const now = prog.findIndex((x) => !x.done);
@@ -414,13 +463,61 @@ function FaultPanelBody({ f, v, tab }: { f: Fault; v: FaultView; tab: 'overview'
           title={<span className={x.done || i === now ? undefined : 'text-[#737373]'}>{x.title}</span>} sub={x.sub} />
       ))}
     </SheetSection>
+    <TriageCard f={f} />
     <SheetSection title="Details" rows={[
-      ['Category', isRad ? 'Heating · radiator' : f.category],
       ['Room', isRad ? '3.14.C · Standard single' : f.rooms ? `Block C · ${f.rooms} rooms` : f.where.split(' · ')[1] ?? f.where],
       ...(isRad ? [['Asset', 'RAD-C214-01 · fitted 2019'], ['Last job here', 'MT-088 · bled radiator · Jan 2026']] as [string, ReactNode][] : []),
       ['Report', f.report ?? `${f.title}. Please could someone take a look?`],
     ]} />
   </>;
+}
+
+/** Triage (PRD R5.3, Figma 4383:20573): category, priority, assignee, outside contractor and visit, with Edit. */
+function TriageCard({ f }: { f: Fault }) {
+  const [editing, setEditing] = useState(false);
+  const [pl, pt] = PRIORITY_PRD[f.priority];
+  const cats = useSetup((s) => s.categories);
+  const firm = contractorOf(f);
+  const staff = f.assignee && !FIRMS.includes(f.assignee) ? f.assignee : undefined;
+  return <>
+    <SheetSection title="Triage" action={<Button variant="ghost" size="sm" icon={null} onClick={() => setEditing(true)}>Edit</Button>} rows={[
+      ['Category', categoryOf(f, cats)],
+      ['Priority', <Pill key="p" tone={pt}>{pl}</Pill>],
+      ['Assigned to', staff ? <span key="a" className="flex items-center gap-2"><Avatar name={staff} size={20} />{staff}</span> : <span key="a" className="text-[#737373]">Unassigned</span>],
+      ['Outside contractor', firm ?? <span key="c" className="text-[#737373]">None</span>],
+      ['Visit', visitOf(f) ?? <span key="v" className="text-[#737373]">Not booked</span>],
+    ]} />
+    {editing && <TriageEdit f={f} onClose={() => setEditing(false)} />}
+  </>;
+}
+function TriageEdit({ f, onClose }: { f: Fault; onClose: () => void }) {
+  const { update } = useRms();
+  const faults = useRms((s) => s.faults);
+  const people = [...new Set(faults.map((x) => x.assignee).filter((a): a is string => !!a && !FIRMS.includes(a)))].sort();
+  const cats = useSetup((s) => s.categories);
+  const current = categoryOf(f, cats);
+  /* Switched-off categories can't be picked, but the repair's own one stays in the list. */
+  const options = cats.filter((c) => c.on || c.name === current);
+  const [category, setCategory] = useState(current);
+  const [priority, setPriority] = useState<Priority>(f.priority);
+  const [assignee, setAssignee] = useState(f.assignee && !FIRMS.includes(f.assignee) ? f.assignee : '');
+  const [contractor, setContractor] = useState(contractorOf(f) ?? '');
+  const [visit, setVisit] = useState(visitOf(f) ?? '');
+  const save = () => {
+    update('faults', f.id, { category, priority, assignee: assignee || undefined, contractor: contractor.trim() || undefined, visit: visit.trim() || undefined });
+    toast.success(`${repairRef(f)} updated`);
+    onClose();
+  };
+  return (
+    <Modal open onClose={onClose} title="Edit triage" width={480}
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} onClick={save}>Save</Button></>}>
+      <Field label="Category"><Select value={category} onChange={(e) => setCategory(e.target.value)}>{options.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}</Select></Field>
+      <Field label="Priority"><Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>{(['Urgent', 'High', 'Normal'] as Priority[]).map((p) => <option key={p} value={p}>{PRIORITY_PRD[p][0]}</option>)}</Select></Field>
+      <Field label="Assigned to"><Select value={assignee} onChange={(e) => setAssignee(e.target.value)}><option value="">Unassigned</option>{people.map((p) => <option key={p} value={p}>{p}</option>)}</Select></Field>
+      <Field label="Outside contractor"><Input value={contractor} onChange={(e) => setContractor(e.target.value)} placeholder="None" /></Field>
+      <Field label="Visit"><Input value={visit} onChange={(e) => setVisit(e.target.value)} placeholder="e.g. Tue 12 Oct, morning" /></Field>
+    </Modal>
+  );
 }
 
 function AssignSheet({ f, open, onClose, onDone }: { f: Fault; open: boolean; onClose: () => void; onDone: (name: string, closeTask: boolean) => void }) {

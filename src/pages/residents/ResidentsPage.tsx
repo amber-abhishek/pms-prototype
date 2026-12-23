@@ -1,13 +1,13 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Camera, CheckCircle, DeviceMobile, Envelope, Key, Lightning, ShieldCheck, SignOut, Users } from '../../components/icons';
+import { CheckCircle, DeviceMobile, Envelope, Info, Key, Plus, ShieldCheck, Trash, Users } from '../../components/icons';
 import { toast } from 'sonner';
 import { useDb } from '../../data/store';
-import { hallShort, useRms, type Resident } from '../../data/residents';
-import { Avatar, Button, Empty, Field, FilterButton, inFilter, type Filters, Input, Pill, SearchInput, SelectFilter, Table, Textarea, Toolbar, gbp, listNav, SheetHero, SheetRow, SheetSection, Sheet as RecordSheet } from '../../components/ui';
-import { LineTabs, PanelModal, TagPicker, Tags, addTagChip } from '../inventory/common';
+import { hallShort, useRms, type Fault, type Resident } from '../../data/residents';
+import { Avatar, Button, Check, Empty, FilterButton, inFilter, type Filters, Input, Note, Pill, SearchInput, Select, SelectFilter, Table, Textarea, Toolbar, gbp, listNav, SheetHero, SheetRow, SheetSection, Sheet as RecordSheet, StatStrip, type StatItem } from '../../components/ui';
+import { LineTabs, PanelModal, Tags } from '../inventory/common';
 import type { Tag } from '../../data/inventory';
-import { Modal, Photo, RHeader, RadioCard, RadioRow, ToggleRow, undoToast, useOnce } from './kit';
+import { Modal, RHeader, RadioCard, undoToast, useOnce } from './kit';
 import { useTab } from '../hooks';
 
 const statusOf = (r: Resident) => (r.status === 'In residence' && r.arrivingThisWeek && r.checkedIn ? 'Checked in' : r.status);
@@ -16,7 +16,6 @@ export function ResStatusPill({ r }: { r: Resident }) {
   /* 3218: status pills carry no icon. */
   return s === 'Arriving' ? <Pill tone="blue">Arriving</Pill> : s === 'Leaving' ? <Pill tone="amber">Leaving</Pill> : <Pill tone="green">{s}</Pill>;
 }
-const DepositPill = ({ r }: { r: Resident }) => (r.deposit === 'Paid' ? <Pill tone="green">Paid</Pill> : <Pill tone="red">Not paid</Pill>);
 
 /** Check in from anywhere: the deposit dialog when it's unpaid (E4), else the check-in sheet (3006). */
 export function useCheckIn() {
@@ -27,49 +26,86 @@ export function useCheckIn() {
   return { start: (r: Resident) => { if (!r.pending) setWho(r); }, ui };
 }
 
+/* Tiles (RMS PRD R2.3): live bookings split by check-in, Resident Portal take-up, and open repairs.
+   The prototype has no portal yet, so each resident's portal state is a fixed dummy pick from their id. */
+type PortalState = 'Opened' | 'Invited' | 'Bounced';
+const checkedIn = (r: Resident) => r.status !== 'Arriving' || !!r.checkedIn;
+const portalOf = (r: Resident): PortalState => {
+  const n = [...r.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return n % 11 === 3 ? 'Bounced' : n % 6 === 1 ? 'Invited' : 'Opened';
+};
+function residentStats(residents: Resident[], faults: Fault[]): StatItem[] {
+  const nf = (n: number) => n.toLocaleString('en-GB');
+  const live = residents.length || 1;
+  const pct = (n: number) => `${Math.round((n / live) * 100)}% of live bookings`;
+  const inRes = residents.filter(checkedIn).length;
+  const notYet = residents.length - inRes;
+  const portal = { Opened: 0, Invited: 0, Bounced: 0 } as Record<PortalState, number>;
+  residents.forEach((r) => { portal[portalOf(r)] += 1; });
+  const open = faults.filter((x) => x.status !== 'Fixed');
+  const fresh = open.filter((x) => x.status === 'New').length;
+  const unassigned = open.filter((x) => !x.assignee).length;
+  return [
+    { label: 'In residence', value: nf(inRes), sub: pct(inRes), meter: { kind: 'progress', value: inRes, max: live, color: '#16A34A', tip: pct(inRes) } },
+    { label: 'Not checked in yet', value: nf(notYet), sub: pct(notYet), meter: { kind: 'progress', value: notYet, max: live, color: '#2563EB', tip: pct(notYet) } },
+    { label: 'Opened the portal', value: nf(portal.Opened), sub: `${nf(portal.Invited)} invited · ${nf(portal.Bounced)} bounced`,
+      meter: { kind: 'split', parts: [{ label: 'Opened the portal', value: portal.Opened, color: '#16A34A' }, { label: 'Invited', value: portal.Invited, color: '#2563EB' }, { label: 'Email bounced', value: portal.Bounced, color: '#DC2626' }] } },
+    { label: 'Open repairs', value: nf(open.length), sub: `${nf(fresh)} new · ${nf(unassigned)} unassigned`,
+      meter: { kind: 'split', parts: [{ label: 'New', value: fresh, color: '#2563EB' }, { label: 'In progress', value: open.filter((x) => x.status === 'In progress').length, color: '#F59E0B' }, { label: 'On hold', value: open.filter((x) => x.status === 'On hold').length, color: '#A3A3A3' }] } },
+  ];
+}
+
 /* ---------------- List (no frame: same style as the other lists; 3218, 3219, 3221) ---------------- */
-type Tab = 'All' | 'In residence' | 'Arriving' | 'Leaving';
+type Tab = 'All' | 'In residence' | 'Not checked in yet';
 /** The Residents rows in their on-screen order, so the resident modal's ⌃ ⌄ steps through what the list shows. */
 const shownResidents: { ids: string[] } = { ids: [] };
 export function ResidentsList() {
   const [sp] = useSearchParams();
   const open = sp.get('open');
   const residents = useRms((s) => s.residents);
+  const faults = useRms((s) => s.faults);
   const nav = useNavigate();
   const [tab, setTab] = useTab<Tab>('All');
   const [q, setQ] = useState('');
   const [f, setF] = useState<Filters>({});
   const checkIn = useCheckIn();
   if (open) return <Navigate to={`/residents/${open}`} replace />;
-  const inTab = (r: Resident, t: Tab) => t === 'All' || (t === 'Arriving' ? !!r.arrivingThisWeek : r.status === t);
-  const scoped = residents.filter((r) => inFilter(f.hall, r.hall) && inFilter(f.deposit, r.deposit) && (!f.week?.length || f.week.some((w) => (w === 'Arriving today' ? r.arrives === 'Today' && !r.checkedIn : w === 'Arriving this week' ? !!r.arrivingThisWeek : r.status === 'Leaving'))) && (!q.trim() || `${r.name} ${r.email} ${r.room} ${r.hall}`.toLowerCase().includes(q.trim().toLowerCase())));
-  const rows = scoped.filter((r) => inTab(r, tab)).sort((a, b) => (tab === 'Arriving' ? Number(b.arrives === 'Today') - Number(a.arrives === 'Today') : 0));
+  /* Status follows the PRD (R2.4): a live booking is In residence or Not checked in yet. */
+  const inTab = (r: Resident, t: Tab) => t === 'All' || (t === 'In residence' ? checkedIn(r) : !checkedIn(r));
+  const scoped = residents.filter((r) => inFilter(f.hall, r.hall) && inFilter(f.deposit, r.deposit) && (!f.week?.length || f.week.some((w) => (w === 'Checking in today' ? r.arrives === 'Today' && !checkedIn(r) : !!r.arrivingThisWeek && !checkedIn(r)))) && (!q.trim() || `${r.name} ${r.email} ${r.room} ${r.hall}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const rows = scoped.filter((r) => inTab(r, tab)).sort((a, b) => (tab === 'Not checked in yet' ? Number(b.arrives === 'Today') - Number(a.arrives === 'Today') : 0));
   shownResidents.ids = rows.map((r) => r.id);
+  const stats = residentStats(residents, faults);
   return (
     <>
       <RHeader icon={Users} crumbs={[]} title="Residents" />
+      {/* The four tiles from the RMS PRD (R2.3), in the Occupancy number band. */}
+      {residents.length > 0 && <div className="px-[var(--tx,16px)]"><StatStrip bleed compact items={stats} /></div>}
       {/* Toolbar, as Bookings: search on the left; on the right the view (was the tab strip) as a single-choice dropdown, then the filters. */}
       {residents.length > 0 && (
         <Toolbar right={<>
           <SelectFilter prefix="Status" value={tab} onChange={(v) => setTab(v as Tab)} width={220}
-            options={(['All', 'In residence', 'Arriving', 'Leaving'] as Tab[]).map((t) => ({ value: t, meta: scoped.filter((r) => inTab(r, t)).length }))} />
-          <FilterButton value={f} onChange={setF} defs={[{ id: 'hall', label: 'Property', options: [...new Set(residents.map((r) => r.hall))] }, { id: 'deposit', label: 'Deposit', options: ['Paid', 'Not paid'] }, { id: 'week', label: 'This week', chips: true, options: ['Arriving today', 'Arriving this week', 'Leaving'] }]} />
+            options={(['All', 'In residence', 'Not checked in yet'] as Tab[]).map((t) => ({ value: t, meta: scoped.filter((r) => inTab(r, t)).length }))} />
+          <FilterButton value={f} onChange={setF} defs={[{ id: 'hall', label: 'Property', options: [...new Set(residents.map((r) => r.hall))] }, { id: 'deposit', label: 'Deposit', options: ['Paid', 'Not paid'] }, { id: 'week', label: 'This week', chips: true, options: ['Checking in today', 'Checking in this week'] }]} />
         </>}>
           <div className="w-[260px] min-w-[140px] shrink [&>label]:!w-full"><SearchInput value={q} onChange={setQ} placeholder="Search name or room" /></div>
         </Toolbar>
       )}
       <Table rows={rows} onRow={(r) => nav(`/residents/${r.id}`)}
-        summary={`${rows.length} ${rows.length === 1 ? 'resident' : 'residents'}${tab === 'Arriving' ? ` · ${rows.filter((r) => r.checkedIn).length} checked in so far` : ''}`}
+        summary={`${rows.length} ${rows.length === 1 ? 'resident' : 'residents'}`}
         empty={residents.length ? <Empty art="noResults" icon={Users} title="No residents match" sub="Try clearing the search or the filters." /> : <Empty art="records" icon={Users} title="No residents yet" sub="Residents show here once their bookings are confirmed." />}
         cols={[
           /* Row number: the resident's place in the filtered list, so it carries on across pages. */
           { key: 'no', label: 'S.No.', className: 'w-[56px]', render: (r) => <span className="font-mono text-[#737373] tabular-nums">{rows.indexOf(r) + 1}</span> },
-          { key: 'n', label: 'Resident', render: (r) => <span className="flex items-center gap-2.5 min-w-0"><Avatar name={r.name} size={28} /><span className="font-medium truncate">{r.name}</span></span> },
+          { key: 'n', label: 'Resident', render: (r) => <span className="flex items-center gap-2.5 min-w-0"><Avatar name={r.name} size={28} /><span className="min-w-0 flex flex-col"><span className="font-medium truncate">{r.name}</span><span className="text-xs leading-4 text-[#737373] truncate">{r.email}</span></span></span> },
           { key: 'rm', label: 'Room', render: (r) => <span className="text-gray-500">{hallShort(r.hall)} {r.room}</span> },
-          { key: 'a', label: tab === 'Leaving' ? 'Leaves' : 'Arrives', render: (r) => <span className="text-gray-500">{r.status === 'Leaving' ? r.leaves : r.arrivingThisWeek ? r.arrives : 'In since Sep'}</span> },
-          { key: 'd', label: 'Deposit', render: (r) => <DepositPill r={r} /> },
-          { key: 's', label: 'Status', render: (r) => <ResStatusPill r={r} /> },
-          { key: 'x', label: '', className: 'text-right w-[110px]', render: (r) => r.status === 'Arriving' && <span onClick={(e) => e.stopPropagation()}><Button size="sm" icon={Key} disabled={!!r.pending} onClick={() => checkIn.start(r)}>{r.pending ? 'Waiting' : 'Check in'}</Button></span> },
+          /* Booking (PRD R2.2): the live status. */
+          { key: 'b', label: 'Booking', render: (r) => (checkedIn(r) ? <Pill tone="green">In residence</Pill> : <Pill tone="blue">Not checked in yet</Pill>) },
+          { key: 'p', label: 'Resident Portal', render: (r) => { const p = portalOf(r); return p === 'Opened' ? <Pill tone="green">Opened the portal</Pill> : p === 'Invited' ? <Pill tone="blue">Invited</Pill> : <Pill tone="red">Email bounced</Pill>; } },
+          { key: 'rep', label: 'Open repairs', render: (r) => { const n = faults.filter((x) => x.status !== 'Fixed' && x.reporter === r.name).length; return n ? <span className="tabular-nums">{n}</span> : <span className="text-[#A3A3A3]">—</span>; } },
+          { key: 'x', label: '', className: 'text-right w-[140px]', render: (r) => !checkedIn(r)
+            ? <span onClick={(e) => e.stopPropagation()}><Button size="sm" icon={Key} disabled={!!r.pending} onClick={() => checkIn.start(r)}>{r.pending ? 'Waiting' : 'Check in'}</Button></span>
+            : portalOf(r) === 'Invited' && <span onClick={(e) => e.stopPropagation()}><Button size="sm" icon={Envelope} onClick={() => toast.success(`Invite sent to ${r.email}`)}>Resend invite</Button></span> },
         ]} />
       {checkIn.ui}
     </>
@@ -87,12 +123,10 @@ const Tick = ({ ok }: { ok: boolean }) => (ok ? <CheckCircle size={20} weight="f
 export function ResidentDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const { residents, requests, faults, update } = useRms();
+  const { residents, requests, faults } = useRms();
   const r = residents.find((x) => x.id === id);
   const stepper = listNav(shownResidents.ids.length ? shownResidents.ids : residents.map((x) => x.id), (x) => x === id, (x) => nav(`/residents/${x}`));
   const [msg, setMsg] = useState(false);
-  const [ending, setEnding] = useState(false);
-  const [, bump] = useState(0);
   const checkIn = useCheckIn();
   const [sTab, setSTab] = useState<'Overview' | 'Payments' | 'Requests' | 'Messages' | 'Activity'>('Overview');
   if (!r) return <Navigate to="/residents" replace />;
@@ -102,9 +136,6 @@ export function ResidentDetail() {
   const mts = faults.filter((m) => m.reporter === r.name);
   const arriving = r.status === 'Arriving';
   const tags = resTags[r.id] ?? (resTags[r.id] = [{ label: r.year, tone: yearTone(r.year) }]);
-  const setTags = (t: Tag[]) => { resTags[r.id] = t; bump((x) => x + 1); };
-  const addTag = (t: Tag, created: boolean) => { setTags([...tags, t]); toast.success(created ? `${t.label} created and added` : `Tagged ${t.label}`); };
-  const removeTag = (t: Tag) => { const before = tags; setTags(tags.filter((x) => x.label !== t.label)); toast.success(`${t.label} removed`, { action: { label: 'Undo', onClick: () => setTags(before) } }); };
   const guarantor = r.emergency && r.emergency !== 'On file' ? r.emergency.replace(/\s*\(.*\)/, '') : 'On file';
   const items = [
     { t: 'ID checked', s: arriving ? 'Passport or BRP, seen at the desk' : `Passport · ${['2 Sep', '4 Sep', '19 Sep'][h % 3]}`, ok: !arriving },
@@ -132,11 +163,6 @@ export function ResidentDetail() {
     ['System', r.deposit === 'Paid' ? `Deposit of ${gbp(250)} received` : `Deposit of ${gbp(250)} requested`, '28 Aug'],
     ['System', 'Offer accepted in Allocations', '28 Jul'],
   ];
-  const endTenancy = () => {
-    setEnding(false);
-    const undo = update('residents', r.id, { status: 'Leaving', leaves: '18 Jun 2027' });
-    toast.success(`${first}’s tenancy ends 18 Jun 2027`, { description: 'They show under Leaving.', action: { label: 'Undo', onClick: () => undo() } });
-  };
   const msgUi = (
     <Modal open={msg} onClose={() => setMsg(false)} title={`Message ${r.name}`} sub={`${r.email} · and the resident portal`}
       footer={<><Button onClick={() => setMsg(false)}>Cancel</Button><Button variant="primary" icon={Envelope} onClick={() => { setMsg(false); toast.success(`Message sent to ${first}`); }}>Send</Button></>}>
@@ -147,7 +173,6 @@ export function ResidentDetail() {
   return (
     <>
       <RecordSheet open onClose={() => nav('/residents')} title="Resident" width={520} nav={stepper}
-        onDelete={r.status === 'In residence' ? { label: 'End tenancy', icon: SignOut, onClick: () => setEnding(true) } : undefined}
         footer={<>
           <Button icon={null} className="ml-auto" onClick={() => setMsg(true)}>Message</Button>
           {arriving && <Button variant="primary" icon={null} disabled={!!r.pending} onClick={() => checkIn.start(r)}>{r.pending === 'payment' ? 'Waiting for payment' : r.pending ? 'Waiting for sign-off' : 'Check in'}</Button>}
@@ -159,7 +184,6 @@ export function ResidentDetail() {
             {tags.map((t) => (
               <Tags key={t.label} tags={[t]} />
             ))}
-            <TagPicker have={tags} onPick={addTag} onRemove={removeTag} trigger={addTagChip()} />
           </>}
           facts={[['Balance', gbp(owes) + (owes ? '' : '.00'), owes ? 'red' : 'green'], ['Rent', `£${r.rent} / wk`], [arriving ? 'Arrives' : 'Check-in', checkInDay]]} />
         <div className="-mx-5 mb-5">
@@ -209,70 +233,64 @@ export function ResidentDetail() {
           </SheetSection>
         )}
       </RecordSheet>
-      <Modal open={ending} onClose={() => setEnding(false)} title={`End ${first}’s tenancy?`} sub={`${r.room} · ${r.hall}. ${first} moves to Leaving and the room comes free on 18 Jun 2027.`}
-        footer={<><Button onClick={() => setEnding(false)}>Keep</Button><Button variant="danger" icon={null} onClick={endTenancy}>End tenancy</Button></>}>{null}</Modal>
       {checkIn.ui}
       {msgUi}
     </>
   );
 }
 
-/* ---------------- Check-in sheet: 3006 ---------------- */
-const IconInput = ({ icon: I, invalid, ...p }: { icon: typeof Key; invalid?: boolean; value: string; onChange: (e: ChangeEvent<HTMLInputElement>) => void; 'aria-label': string }) => (
-  <div className="relative"><I size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#737373]" /><Input className={invalid ? 'pl-8 border-[#C11F14] focus-visible:border-[#C11F14]' : 'pl-8'} aria-invalid={invalid || undefined} {...p} /></div>
-);
+/* Check in (RMS PRD R3.2–R3.4): one required ID tick, keys and cards as optional rows, no undo. */
+const KEY_TYPES = ['Room key', 'Fob', 'Card', 'Other'];
+type KeyRow = { id: number; type: string; no: string };
 function CheckInSheet({ r, onClose }: { r: Resident; onClose: () => void }) {
   const { update } = useRms();
   const { log } = useDb();
   const once = useOnce();
-  const isAmira = r.id === 'r1';
-  const [idType, setIdType] = useState('Passport');
-  const [fob, setFob] = useState(isAmira ? '40418' : '');
-  const [meter, setMeter] = useState(isAmira ? '01284.6 kWh' : '');
-  const [photos, setPhotos] = useState(isAmira ? 6 : 0);
-  const [welcome, setWelcome] = useState(true);
-  const total = r.plan ? 4 : 3;
+  const first = r.name.split(' ')[0];
+  const [idOk, setIdOk] = useState(false);
+  const [keys, setKeys] = useState<KeyRow[]>([{ id: 1, type: 'Room key', no: '' }]);
   const [tried, setTried] = useState(false);
-  const residents = useRms((s) => s.residents);
-  /* A fob is 5 digits and belongs to one resident; the meter reading is a number, kWh optional. */
-  const f = fob.trim();
-  const holder = residents.find((x) => x.id !== r.id && x.fob === f);
-  const fobError = !f ? 'Record the key fob number' : !/^\d{5}$/.test(f) ? 'A fob number is 5 digits' : holder ? `Fob ${f} is already ${holder.name}’s` : undefined;
-  const meterError = meter.trim() && !/^\d+(\.\d+)?\s*(kwh)?$/i.test(meter.trim()) ? 'Numbers only, e.g. 01284.6' : undefined;
+  const idError = tried && !idOk ? 'Confirm you’ve checked their ID' : undefined;
+  const setKey = (id: number, ch: Partial<KeyRow>) => setKeys((ks) => ks.map((k) => (k.id === id ? { ...k, ...ch } : k)));
+  const addKey = () => setKeys((ks) => [...ks, { id: Math.max(0, ...ks.map((k) => k.id)) + 1, type: 'Fob', no: '' }]);
   const submit = () => once(() => {
     setTried(true);
-    if (fobError || meterError) return;
-    const when = isAmira ? 'Sat 19 Sep, 10:42 by Arjun Mehta' : 'Today, 11:20 by Arjun Mehta';
-    const undo = update('residents', r.id, { status: 'In residence', checkedIn: when, fob: f, checkInNote: `Fob ${f} · room condition recorded with ${photos} photos${welcome ? ' · welcome email sent' : ''}` });
+    if (!idOk) return;
+    const handed = keys.filter((k) => k.no.trim());
+    const fob = handed.find((k) => k.type === 'Fob')?.no.trim();
+    update('residents', r.id, { status: 'In residence', checkedIn: 'Today, 11:20 by Arjun Mehta', fob,
+      checkInNote: handed.length ? handed.map((k) => `${k.type} ${k.no.trim()}`).join(' · ') : 'Keys not recorded' });
     log(`checked in ${r.name} to ${hallShort(r.hall)} ${r.room}`, 'Residents');
     onClose();
-    undoToast(isAmira ? 'Amira Rahman checked in · Ustinov is 62% in residence' : `${r.name} checked in to ${r.room}`, undo);
+    toast.success(`${r.name} checked in`, { description: `Welcome email sent to ${r.email}` });
   });
   return (
     <PanelModal open onClose={onClose} eyebrow="Check in" title={r.name} person={r.name} width={600}
-      meta={`${r.room} · ${r.hall} · ${(r.lease === 'Signed' ? 1 : 0) + (r.deposit === 'Paid' ? 1 : 0) + (r.plan ? 1 : 0)} of ${total} done`}
+      meta={`${r.room} · ${r.hall} · 19 Sep 2026 – 9 Sep 2027`}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} onClick={submit}>Check in</Button></>}>
-      <SheetSection title="ID checked">
-        <div role="radiogroup" aria-label="ID checked">
-          {['Passport', 'BRP', 'Other'].map((t) => <RadioRow key={t} checked={idType === t} onClick={() => setIdType(t)} title={t} sub={t === 'Passport' && isAmira ? 'Number ends 4471 · expires 2031' : undefined} />)}
+      <SheetSection title="Photo ID">
+        <div className="flex flex-col gap-1">
+          <Check checked={idOk} onChange={setIdOk} label="Their photo ID matches the booking name" />
+          {idError ? <p className="pl-7 text-xs leading-4 text-[#E0243A]">{idError}</p> : <p className="pl-7 text-xs leading-4 text-[#737373]">Nothing is copied or stored.</p>}
         </div>
       </SheetSection>
-      <SheetSection title="Keys and meter">
-      <div className="grid grid-cols-2 gap-3 items-start">
-        <Field label="Key fob" error={tried ? fobError : undefined}><IconInput icon={Key} aria-label="Key fob" invalid={tried && !!fobError} value={fob} onChange={(e) => setFob(e.target.value)} /></Field>
-        <Field label="Electricity meter" error={tried ? meterError : undefined}><IconInput icon={Lightning} aria-label="Electricity meter" invalid={tried && !!meterError} value={meter} onChange={(e) => setMeter(e.target.value)} /></Field>
-      </div>
-      </SheetSection>
-      <SheetSection title="Room condition">
-        <div className="flex gap-2">
-          {Array.from({ length: Math.min(photos, 4) }, (_, i) => <Photo key={i} size={64} />)}
-          <button type="button" aria-label="Take a photo" onClick={() => setPhotos((p) => p + 1)} className="w-16 h-12 rounded-lg border border-dashed border-gray-300 flex items-center justify-center text-gray-500 hover:bg-gray-50"><Camera size={16} /></button>
+      <SheetSection title="Keys and cards">
+        <div className="flex flex-col gap-2">
+          {keys.map((k) => (
+            <div key={k.id} className="flex items-center gap-2">
+              <div className="w-[140px] shrink-0">
+                <Select aria-label="Key type" value={k.type} onChange={(e) => setKey(k.id, { type: e.target.value })}>
+                  {KEY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+                </Select>
+              </div>
+              <div className="flex-1 min-w-0"><Input aria-label={`${k.type} number`} placeholder="Number" value={k.no} onChange={(e) => setKey(k.id, { no: e.target.value })} /></div>
+              <Button type="button" variant="ghost" icon={Trash} aria-label="Remove" className="shrink-0" onClick={() => setKeys((ks) => ks.filter((x) => x.id !== k.id))} />
+            </div>
+          ))}
+          <div className="-ml-2.5"><Button type="button" variant="ghost" icon={Plus} onClick={addKey}>Add a key or card</Button></div>
         </div>
-        <p className="text-xs text-gray-500 mt-2">{photos ? `${photos} photos${isAmira ? ' · matches the move-out record from June' : ''}` : 'No photos yet'}</p>
       </SheetSection>
-      <SheetSection title="Welcome">
-        <ToggleRow title="Send the welcome email" sub="House rules, Wi-Fi, how to report a fault" checked={welcome} onChange={setWelcome} />
-      </SheetSection>
+      <div className="mt-3"><Note tone="blue" icon={Info} title="A check-in can’t be undone">{first} moves to In residence and gets the welcome email.</Note></div>
     </PanelModal>
   );
 }

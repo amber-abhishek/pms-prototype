@@ -33,16 +33,18 @@ export type ResRequest = {
   arrears?: { first: string; owes: string; paid?: string };
 };
 
-export type NoticeStatus = 'Sent' | 'Scheduled' | 'Draft';
+export type NoticeStatus = 'Sent' | 'Scheduled' | 'Draft' | 'Ended';
 export type Channels = { email: boolean; portal: boolean; sms: boolean };
 export type Notice = {
   id: string; title: string; audience: string; count: number; status: NoticeStatus;
   opened?: number; when?: string; urgent?: boolean; pinned?: string;
+  /** RMS PRD R6.1: when it stops showing, and who it's posted as (a desk or the Accommodation office). */
+  ends?: string; postedAs?: string;
   hall: string; group: string; channels: Channels; body: string;
 };
 
 export type Priority = 'Urgent' | 'High' | 'Normal';
-export type FaultStatus = 'New' | 'In progress' | 'Waiting on parts' | 'Fixed';
+export type FaultStatus = 'New' | 'In progress' | 'On hold' | 'Fixed';
 export type FaultIcon = 'leak' | 'power' | 'lock' | 'shower' | 'lamp' | 'wifi' | 'cold' | 'window' | 'fan' | 'toilet' | 'light' | 'laundry' | 'mould' | 'wardrobe' | 'fridge' | 'blind' | 'alarm' | 'hot';
 export type Fault = {
   id: string; ref: string; title: string; icon: FaultIcon; where: string; priority: Priority; category: string;
@@ -52,6 +54,8 @@ export type Fault = {
   hallFull?: string; sub?: string; rooms?: number;
   /** How far down the progress timeline the job is. */ stage?: number;
   approvedNote?: string;
+  /** Triage (PRD R5.3): an outside firm or team as a plain note, and the visit time as plain text. */
+  contractor?: string; visit?: string;
 };
 
 /* ---------------- Residents ---------------- */
@@ -200,11 +204,11 @@ export const seedNotices = (): Notice[] => [
   { id: 'nt6', title: 'Bin collection moves to Tuesdays', audience: 'Collingwood · all residents', hall: 'Collingwood', group: 'All residents', count: 412, status: 'Sent', opened: 59, when: 'Thu 10 Sep, 10:00', channels: ch(), body: 'From next week bins are collected on Tuesdays.' },
   { id: 'nt7', title: 'Gym induction slots open', audience: 'Ustinov College · all residents', hall: 'Ustinov College', group: 'All residents', count: 582, status: 'Sent', opened: 47, when: 'Wed 9 Sep, 12:00', channels: ch(), body: 'Book a gym induction in the portal.' },
   { id: 'nt8', title: 'Lost property amnesty', audience: 'St Mary’s College · all residents', hall: 'St Mary’s College', group: 'All residents', count: 118, status: 'Sent', opened: 52, when: 'Tue 8 Sep, 09:30', channels: ch(), body: 'Collect anything you have lost from reception by Friday.' },
-  { id: 'nt9', title: 'Bike store access codes changed', audience: 'Josephine Butler · all residents', hall: 'Josephine Butler', group: 'All residents', count: 450, status: 'Sent', opened: 76, when: 'Mon 7 Sep, 09:00', channels: ch(), body: 'The bike store code has changed. Find the new one in the portal.' },
-  { id: 'nt10', title: 'Community dinner booking opens', audience: 'Van Mildert · new residents', hall: 'Van Mildert', group: 'New residents', count: 210, status: 'Sent', opened: 83, when: 'Fri 4 Sep, 12:00', channels: ch(), body: 'Book your place at the first formal of term.' },
-  { id: 'nt11', title: 'New parcel room hours', audience: 'Ustinov College · all residents', hall: 'Ustinov College', group: 'All residents', count: 582, status: 'Sent', opened: 69, when: 'Thu 3 Sep, 10:00', channels: ch(), body: 'The parcel room is open 08:00–20:00 every day.' },
-  { id: 'nt12', title: 'Heating on for winter', audience: 'All properties · all residents', hall: 'All properties', group: 'All residents', count: 2893, status: 'Sent', opened: 58, when: 'Tue 1 Sep, 09:00', channels: ch(), body: 'Heating is on from today.' },
-  { id: 'nt13', title: 'Study room late opening', audience: 'All properties · all residents', hall: 'All properties', group: 'All residents', count: 2893, status: 'Sent', opened: 41, when: 'Mon 31 Aug, 12:00', channels: ch(), body: 'The Bill Bryson Library is open until midnight from this week.' },
+  { id: 'nt9', title: 'Bike store access codes changed', audience: 'Josephine Butler · all residents', hall: 'Josephine Butler', group: 'All residents', count: 450, status: 'Ended', opened: 76, when: 'Mon 7 Sep, 09:00', channels: ch(), body: 'The bike store code has changed. Find the new one in the portal.' },
+  { id: 'nt10', title: 'Community dinner booking opens', audience: 'Van Mildert · new residents', hall: 'Van Mildert', group: 'New residents', count: 210, status: 'Ended', opened: 83, when: 'Fri 4 Sep, 12:00', channels: ch(), body: 'Book your place at the first formal of term.' },
+  { id: 'nt11', title: 'New parcel room hours', audience: 'Ustinov College · all residents', hall: 'Ustinov College', group: 'All residents', count: 582, status: 'Ended', opened: 69, when: 'Thu 3 Sep, 10:00', channels: ch(), body: 'The parcel room is open 08:00–20:00 every day.' },
+  { id: 'nt12', title: 'Heating on for winter', audience: 'All properties · all residents', hall: 'All properties', group: 'All residents', count: 2893, status: 'Ended', opened: 58, when: 'Tue 1 Sep, 09:00', channels: ch(), body: 'Heating is on from today.' },
+  { id: 'nt13', title: 'Study room late opening', audience: 'All properties · all residents', hall: 'All properties', group: 'All residents', count: 2893, status: 'Ended', opened: 41, when: 'Mon 31 Aug, 12:00', channels: ch(), body: 'The Bill Bryson Library is open until midnight from this week.' },
 ];
 
 /** How many residents match a hall and a status, for the audience builder. */
@@ -245,13 +249,13 @@ export const seedFaults = (): Fault[] => {
     f('m3', 'MT-201', 'Door fob not opening the room', 'lock', 'Van Mildert · 2.5.A', 'High', 'Access', 28 * 60, 'In progress', 'Front desk'),
     f('m4', 'MT-199', 'Shower drains slowly', 'shower', 'St Mary’s · 2.08', 'Normal', 'Plumbing', 3 * 1440, 'New', 'Dave Hughes'),
     f('m5', 'MT-198', 'Desk lamp broken', 'lamp', 'Collingwood · 3.9.B', 'Normal', 'Furniture', 4 * 1440, 'New'),
-    f('m6', 'MT-196', 'Wi-Fi drops in the evening', 'wifi', 'Josephine Butler · Block 3', 'High', 'IT', 0, 'Waiting on parts', 'IT team'),
+    f('m6', 'MT-196', 'Wi-Fi drops in the evening', 'wifi', 'Josephine Butler · Block 3', 'High', 'IT', 0, 'On hold', 'IT team'),
     f('m7', 'MT-195', 'Room too cold at night', 'cold', 'Ustinov · 2.3.B', 'Normal', 'Heating', 5 * 1440, 'In progress', 'Northern Heating'),
     f('m8', 'MT-194', 'Window won’t close fully', 'window', 'Van Mildert · 3.11.B', 'Normal', 'Windows', 5 * 1440 + 360, 'New'),
     f('m9', 'MT-193', 'Kitchen extractor fan noisy', 'fan', 'St Mary’s · kitchen 1', 'Normal', 'Ventilation', 6 * 1440, 'In progress', 'Estates helpdesk'),
     f('m11', 'MT-192', 'Toilet keeps running', 'toilet', 'Collingwood · 2.3.C', 'High', 'Plumbing', 34 * 60, 'In progress', 'Dave Hughes'),
     f('m12', 'MT-191', 'Ceiling light flickering', 'light', 'Josephine Butler · 2.14', 'Normal', 'Electrical', 6 * 1440 + 120, 'New'),
-    f('m13', 'MT-190', 'Washing machine 3 out of order', 'laundry', 'Ustinov · laundry', 'Normal', 'Laundry', 0, 'Waiting on parts', 'Estates helpdesk'),
+    f('m13', 'MT-190', 'Washing machine 3 out of order', 'laundry', 'Ustinov · laundry', 'Normal', 'Laundry', 0, 'On hold', 'Estates helpdesk'),
     f('m14', 'MT-189', 'Mould on the bathroom ceiling', 'mould', 'Van Mildert · 3.8.A', 'High', 'Damp', 44 * 60, 'In progress', 'Estates helpdesk'),
     f('m15', 'MT-188', 'Wardrobe door off its hinge', 'wardrobe', 'St Mary’s · 1.12', 'Normal', 'Furniture', 6 * 1440 + 480, 'New'),
     f('m16', 'MT-187', 'Fridge not cooling', 'fridge', 'Collingwood · A kitchen', 'High', 'Appliances', 2 * 1440, 'New', 'Front desk'),
@@ -312,6 +316,6 @@ export const useRms: UseBoundStore<StoreApi<RmsState>> = create<RmsState>()(
         return revertOnly(key, prev as Rec[], get()[key] as Rec[]);
       },
     }),
-    { name: 'pms-residents', version: 4, migrate: renameFrom(4) as never, storage: createJSONStorage(() => sessionStorage), partialize: (s) => ({ residents: s.residents, requests: s.requests, notices: s.notices, faults: s.faults }) },
+    { name: 'pms-residents', version: 6, migrate: renameFrom(6) as never, storage: createJSONStorage(() => sessionStorage), partialize: (s) => ({ residents: s.residents, requests: s.requests, notices: s.notices, faults: s.faults }) },
   ),
 );

@@ -136,7 +136,7 @@ function Today() {
           { label: 'Rent', to: '/reports/rent', value: e ? '£0' : '£182k', unit: 'due this week',
             note: e ? 'Nothing due' : <>{red('23 overdue')} · 1,204 paid</>,
             meter: e ? undefined : { kind: 'split', parts: [{ label: 'Paid', value: 1204, color: '#16A34A' }, { label: 'Due this week', value: 180, color: '#D97706' }, { label: 'Overdue', value: 23, color: '#DC2626' }] } },
-          { label: 'Maintenance', to: '/residents/maintenance', value: String(open.length), unit: 'open',
+          { label: 'Repairs', to: '/residents/maintenance', value: String(open.length), unit: 'open',
             note: urgent ? <>{red(`${urgent} urgent`)} · {open.length - urgent} other</> : 'Nothing urgent',
             meter: { kind: 'split', parts: [{ label: 'Urgent', value: urgent, color: '#DC2626' }, { label: 'High', value: open.filter((f) => f.priority === 'High').length, color: '#D97706' }, { label: 'Normal', value: open.filter((f) => f.priority === 'Normal').length, color: '#E5E5E5' }] } },
         ]} />

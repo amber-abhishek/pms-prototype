@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Button, Field, Input, Pill, Select, Switch } from '../../../components/ui';
+import { Button, Field, Input, Pill, Select, Table, cx } from '../../../components/ui';
 import { CAT_PRIORITIES, GOES_TO, faultCategory, usesOf, useSetup, type CatPriority, type Category } from '../../../data/setup';
 import { useRms } from '../../../data/residents';
 import { RowMenu } from '../../org/parts';
-import { Section } from '../../workspace/Settings';
 import { Modal, RadioInline, undoToast, useOnce } from '../kit';
 
 /* R9.2 Repair categories (customer-wide). A category can be renamed or switched off, never deleted (AC-9.2-1):
@@ -31,7 +30,9 @@ export function CategoriesTab({ adding, onAddingChange }: CategoriesTabProps) {
   const updateCategory = useSetup((s) => s.updateCategory);
   const [renaming, setRenaming] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
-  const onCount = categories.filter((c) => c.on).length;
+  const faults = useRms((s) => s.faults);
+  const uses: Record<string, number> = {};
+  for (const f of faults) { const k = faultCategory(f.category); uses[k] = (uses[k] ?? 0) + 1; }
 
   const setOn = (c: Category, on: boolean) => {
     updateCategory(c.id, { on });
@@ -41,26 +42,21 @@ export function CategoriesTab({ adding, onAddingChange }: CategoriesTabProps) {
 
   return (
     <>
-      {/* A Settings card: one row per category, the switch says whether it's on (no "Off" pill). */}
-      <Section title="Categories" sub={`${onCount} of ${categories.length} on`}>
-        <ul className="-m-4 divide-y divide-[#F0F0F0]">
-          {categories.map((c) => (
-            <li key={c.id} className="min-h-14 pl-4 pr-3 py-2.5 flex items-center gap-3 transition-colors hover:bg-[#FAFAFA]">
-              <div className="flex-1 min-w-0">
-                <div className={c.on ? 'truncate text-sm leading-5 font-medium text-[#0A0A0A]' : 'truncate text-sm leading-5 font-medium text-[#737373]'}>{c.name}</div>
-                <div className="mt-0.5 truncate text-xs leading-4 text-[#737373]">Goes to {c.goesTo}</div>
-              </div>
-              {/* A fixed slot so the pills start on one line down the card, as the desks tab's status pills. */}
-              <span className="shrink-0 w-20 flex"><Pill tone={PRIORITY_TONE[c.priority]}>{c.priority}</Pill></span>
-              <Switch checked={c.on} onChange={(v) => setOn(c, v)} label={`${c.name} on`} />
-              <RowMenu label={`More for ${c.name}`} items={[
-                { label: 'Rename', onClick: () => setRenaming(c) },
-                { label: 'Delete', danger: true, onClick: () => setDeleting(c) },
-              ]} />
-            </li>
-          ))}
-        </ul>
-      </Section>
+      {/* A full-width table like the desks tab: where a category goes, its default priority and how many repairs use it
+          each get a column. Status says whether it can be picked for new repairs; the row menu switches it, as that is rare. */}
+      <Table fill columns={false} footer={false} paginate={false} rows={categories}
+        cols={[
+          { key: 'n', label: 'Category', className: 'max-w-[280px]', render: (c) => <span className={cx('block truncate font-medium', !c.on && 'text-[#737373]')} title={c.name}>{c.name}</span> },
+          { key: 'g', label: 'Goes to', className: 'max-w-[240px]', render: (c) => <span className="block truncate text-[#525252]">{c.goesTo}</span> },
+          { key: 'p', label: 'Default priority', className: 'w-[180px] whitespace-nowrap', render: (c) => <Pill tone={PRIORITY_TONE[c.priority]}>{c.priority}</Pill> },
+          { key: 'r', label: 'Repairs', className: 'w-[120px]', render: (c) => <span className="tabular-nums text-[#525252]">{uses[c.name] ?? 0}</span> },
+          { key: 's', label: 'Status', className: 'w-[120px]', render: (c) => <Pill tone={c.on ? 'green' : 'grey'}>{c.on ? 'Active' : 'Off'}</Pill> },
+          { key: 'm', label: '', className: 'w-[68px]', render: (c) => <RowMenu label={`More for ${c.name}`} items={[
+            { label: 'Rename', onClick: () => setRenaming(c) },
+            { label: c.on ? 'Switch off' : 'Switch on', onClick: () => setOn(c, !c.on) },
+            { label: 'Delete', danger: true, onClick: () => setDeleting(c) },
+          ]} /> },
+        ]} />
       {adding && <AddCategory onClose={() => onAddingChange(false)} />}
       {renaming && <RenameCategory c={renaming} onClose={() => setRenaming(null)} />}
       {deleting && <DeleteRefused c={deleting} onClose={() => setDeleting(null)} onSwitchOff={() => { setOn(deleting, false); setDeleting(null); }} />}

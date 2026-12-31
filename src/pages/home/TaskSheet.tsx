@@ -187,7 +187,7 @@ export function TaskSheet({ scope, task, onClose, nav: sheetNav }: { nav?: Sheet
       )}
 
       {/* Handing it on is an action over the record: a centred modal, the panel stays read-only (2026-11-19). */}
-      <PanelModal open={mode === 'pick'} onClose={() => setMode('detail')} eyebrow="Hand over task" icon={ListChecks} title={title} meta={sub || undefined} width={520}
+      <PanelModal open={mode === 'pick'} onClose={() => setMode('detail')} eyebrow="Hand over task" title={title} meta={sub || undefined} width={520}
         right={nobody ? <>
           <Button onClick={() => setMode('detail')}>Keep it</Button>
           <Button variant="primary" icon={null} onClick={() => setMode('halls')}>Open Roles and access</Button>

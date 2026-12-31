@@ -629,7 +629,7 @@ function MultiPanel({ nodes, onClose }: { nodes: Node[]; onClose: () => void }) 
               : nodes.length > COMPARE_MAX ? [['Room type', rts.length === 1 ? rts[0] : <Spread entries={nodes.map((n) => { const v = rtOf(n); return { name: label(n), key: v, value: v || '—' }; })} />]] : undefined}>
             {kind === 'B' && nodes.length <= COMPARE_MAX && <CompareTable cols={nodes.map(label)} rows={[{ label: 'Room type', values: nodes.map((n) => rtOf(n) || '—') }]} />}
           </SheetSection>
-          <PanelModal open={dd != null} onClose={closeEdit} width={kind === 'B' ? 640 : 560} eyebrow="Edit details" pos={review ? 'Review' : undefined} title={`${nodes.length} ${noun}s`} meta={meta} icon={ICONS[kind]}
+          <PanelModal open={dd != null} onClose={closeEdit} width={kind === 'B' ? 640 : 560} eyebrow="Edit details" pos={review ? 'Review' : undefined} title={`${nodes.length} ${noun}s`} meta={meta}
             left={review ? <Button variant="ghost" icon={null} onClick={() => setReview(false)}>Back</Button> : undefined}
             right={review
               ? <><Button onClick={closeEdit}>Cancel</Button><Button variant="primary" disabled={!changed.length} onClick={saveDetails}>{changed.length ? `Change ${changed.length} ${changed.length === 1 ? noun : `${noun}s`}` : 'Nothing to change'}</Button></>

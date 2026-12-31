@@ -212,7 +212,7 @@ export function LevelFields({ p, kind, id, local, title, rows, onEdit, fillOnly:
         /* Edit opens the record's centre modal, as Edit units does (2026-11-27): the mono eyebrow bar, the record's tile,
            name and place, the fields in a card with Add field, and Cancel / Save in the footer. */
         <PanelModal open={draft != null} onClose={() => setDraft(null)} width={560} eyebrow="Edit custom fields"
-          title={name} meta={meta} icon={kind === 'Room' ? Door : ICON[kind]}
+          title={name} meta={meta}
           right={<><Button onClick={() => setDraft(null)}>Cancel</Button><Button variant="primary" onClick={saveDraft}>Save</Button></>}>
           <SheetSection title="Custom fields" action={picker || undefined}>{inputs ?? empty}</SheetSection>
         </PanelModal>
@@ -316,7 +316,7 @@ export function MultiLevelFields({ items, kind, name, meta, noun }: { items: { p
         {!fields.length && <p className="text-sm leading-5 text-[#737373]">{keys.length > 1 ? 'These share no custom fields.' : 'No custom fields here yet.'}</p>}
       </SheetSection>
       <PanelModal open={draft != null} onClose={close} width={560} eyebrow="Edit custom fields" pos={review ? 'Review' : undefined}
-        title={name ?? `${items.length} ${kind.toLowerCase()}s`} meta={meta} icon={kind === 'Room' ? Door : ICON[kind]}
+        title={name ?? `${items.length} ${kind.toLowerCase()}s`} meta={meta}
         left={review ? <Button variant="ghost" icon={null} onClick={() => setReview(false)}>Back</Button> : undefined}
         right={review
           ? <><Button onClick={close}>Cancel</Button><Button variant="primary" disabled={!diffs.length} onClick={save}>{diffs.length ? `Change ${diffs.length} ${diffs.length === 1 ? 'value' : 'values'}` : 'Nothing to change'}</Button></>

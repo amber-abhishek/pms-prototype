@@ -855,7 +855,7 @@ function EditBlockDialog({ p, bi, onClose }: { p: Property; bi: number; onClose:
     onClose();
   };
   return (
-    <PanelModal open onClose={onClose} width={560} eyebrow="Edit block" title={b.name} icon={Buildings} meta={p.name}
+    <PanelModal open onClose={onClose} width={560} eyebrow="Edit block" title={b.name} meta={p.name}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></>}>
       <SheetSection title="Details">
         <div className="space-y-4">
@@ -873,7 +873,7 @@ function EditFloorDialog({ p, bi, floor, onClose }: { p: Property; bi: number; f
   const fv = useDraftValues(`${p.id}|${bi}|${floor}`);
   const save = () => { if (fv.changed()) { fv.commit(); toast.success(`Floor ${floor} saved`); } onClose(); };
   return (
-    <PanelModal open onClose={onClose} width={560} eyebrow="Edit floor" title={`Floor ${floor}`} icon={Stack} meta={`${p.name} · ${p.blocks[bi]?.name ?? ''}`}
+    <PanelModal open onClose={onClose} width={560} eyebrow="Edit floor" title={`Floor ${floor}`} meta={`${p.name} · ${p.blocks[bi]?.name ?? ''}`}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></>}>
       <LevelFields p={p} kind="Floor" id={fv.draft} />
     </PanelModal>
@@ -894,7 +894,7 @@ function EditFlatDialog({ p, flat, siblings, onClose }: { p: Property; flat: Fla
     onClose();
   };
   return (
-    <PanelModal open onClose={onClose} width={560} eyebrow="Edit flat" title={flat.name} icon={Door} meta={p.name}
+    <PanelModal open onClose={onClose} width={560} eyebrow="Edit flat" title={flat.name} meta={p.name}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></>}>
       <SheetSection title="Details">
         <Field label="Name"><Input value={v} onChange={(e) => setV(e.target.value)} /><FieldErr>{err}</FieldErr></Field>
@@ -1166,7 +1166,7 @@ export function UnitSheet({ p, unit, onClose, path, nav }: { nav?: SheetNav; p: 
         {lvEdit === 'block' && <EditBlockDialog p={p} bi={ubi} onClose={() => setLvEdit(null)} />}
         {lvEdit === 'floor' && <EditFloorDialog p={p} bi={ubi} floor={ufl} onClose={() => setLvEdit(null)} />}
         {lvEdit === 'flat' && uFlat && <EditFlatDialog p={p} flat={uFlat} siblings={floorFlats} onClose={() => setLvEdit(null)} />}
-        <PanelModal open={editing} onClose={() => setEditing(false)} width={480} eyebrow="Edit room" title={unit.code} icon={Door} meta={path.filter(Boolean).slice(1).join(' · ')}
+        <PanelModal open={editing} onClose={() => setEditing(false)} width={480} eyebrow="Edit room" title={unit.code} meta={path.filter(Boolean).slice(1).join(' · ')}
           right={<><Button onClick={() => setEditing(false)}>Cancel</Button><Button variant="primary" onClick={saveRoom}>Save</Button></>}>
           <div className="space-y-4">
             <Field label="Unit name"><Input aria-label="Unit name" value={dCode} onChange={(e) => setDCode(e.target.value)} className="w-full font-mono" /><FieldErr>{codeErr}</FieldErr></Field>
@@ -1608,7 +1608,7 @@ export function BulkEditDialog({ ids, props, scope, onClose, onDone }: { ids: st
   };
   const shown = touched.slice(0, 6);
   return (
-    <PanelModal open onClose={onClose} width={680} eyebrow="Edit units" pos={step === 'review' ? 'Review' : undefined} title={`${ids.length.toLocaleString('en-GB')} ${ids.length === 1 ? bsu.toLowerCase() : bsuPlural(bsu)}`} icon={PencilSimple} meta={scope ? scope[0].toUpperCase() + scope.slice(1) : undefined}
+    <PanelModal open onClose={onClose} width={680} eyebrow="Edit units" pos={step === 'review' ? 'Review' : undefined} title={`${ids.length.toLocaleString('en-GB')} ${ids.length === 1 ? bsu.toLowerCase() : bsuPlural(bsu)}`} meta={scope ? scope[0].toUpperCase() + scope.slice(1) : undefined}
       left={step === 'review' ? <Button variant="ghost" icon={null} onClick={() => setStep('edit')}>Back</Button> : undefined}
       right={step === 'edit'
         ? <><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={() => { setTried(true); if (ready) setStep('review'); }}>Review</Button></>

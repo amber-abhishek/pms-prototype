@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  Bed, Buildings, CalendarBlank, CurrencyGbp, GridFour, Info, ListChecks, CaretDown, Check, DotsThree, MagnifyingGlass, MapPin, Minus, Plus, Trash, WarningCircle, X, type Icon,
+  Bed, Buildings, CalendarBlank, Info, CaretDown, Check, DotsThree, MagnifyingGlass, MapPin, Minus, Plus, Trash, WarningCircle, X, type Icon,
 } from '../../components/icons';
 import { Button, Confirm, Field, Input, SheetFacts, SheetRow, SheetSection, cx, toneCls } from '../../components/ui';
 import { Illustration } from '../../components/Illustration';
@@ -18,10 +18,9 @@ const EYEBROW = 'font-mono text-[11px] leading-4 font-medium uppercase tracking-
 type Terms = { weeks: string; rent: string; deposit: string };
 const DEF_TERMS: Record<string, Terms> = { 'Ensuite single': { weeks: '51', rent: '212', deposit: '250' }, 'Standard single': { weeks: '44', rent: '168', deposit: '250' }, Studio: { weeks: '51', rent: '246', deposit: '300' } };
 /* Figma "B · Left rail" (4119:17380, 2026-11-19): a numbered step list down the left, one hint line per step, neutral ink. */
-/* Each step's heading carries its icon in a soft 48px grey tile: light gradient, faint bevel, slate glyph (2026-11-28). */
-const STEPS: { title: string; sub: string; icon: Icon; tip?: string }[] = [
-  { title: 'Basics', sub: 'Name, location, layout', icon: Buildings }, { title: 'Address', sub: 'Address and zone', icon: MapPin }, { title: 'Units', sub: 'Blocks, floors, rooms', icon: GridFour },
-  { title: 'Rent & terms', sub: 'Templates and dates', icon: CurrencyGbp, tip: 'Each room type becomes a rent template. Its weeks, rent and deposit apply to every room of that type, and the dates set when they can be let. You can change a single room later.' }, { title: 'Review', sub: 'Check and create', icon: ListChecks },
+const STEPS: { title: string; sub: string; tip?: string }[] = [
+  { title: 'Basics', sub: 'Name, location, layout' }, { title: 'Address', sub: 'Address and zone' }, { title: 'Units', sub: 'Blocks, floors, rooms' },
+  { title: 'Rent & terms', sub: 'Templates and dates', tip: 'Each room type becomes a rent template. Its weeks, rent and deposit apply to every room of that type, and the dates set when they can be let. You can change a single room later.' }, { title: 'Review', sub: 'Check and create' },
 ];
 /* One colour per level, from the tag-pill tones (2026-11-13): the layout cards, the previews, the Units tree and its
    counts all use it, so a level reads the same everywhere in the flow. */
@@ -204,13 +203,7 @@ export function AddPropertyWizard() {
             <section className="flex-1 min-w-0 overflow-auto px-8 py-6">
               {/* Hero, as the side panels: the step name at 20px Medium and one grey line under it; then r16 section cards
                   with a 48px #FAFAFA strip (SheetSection). */}
-              <div className="mb-5 flex items-center gap-3">
-                {(() => { const SI = STEPS[step].icon; return (
-                  <span aria-hidden className="size-12 shrink-0 rounded-xl border border-[#E2E2E2] bg-gradient-to-b from-[#FAFAFA] to-[#EBEBEB] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),inset_0_-1px_0_rgba(0,0,0,0.03),0_1px_2px_rgba(0,0,0,0.06)] flex items-center justify-center text-[#64748B]">
-                    <SI size={22} strokeWidth={1.5} className="drop-shadow-[0_1px_0_rgba(255,255,255,0.9)]" />
-                  </span>
-                ); })()}
-                <div className="min-w-0">
+              <div className="mb-5 min-w-0">
                 <h2 className="text-xl leading-7 font-medium text-[#0A0A0A] flex items-center gap-1.5">{STEPS[step].title}
                   {STEPS[step].tip && (
                     <Tooltip><TooltipTrigger asChild><button type="button" aria-label={`About ${STEPS[step].title}`} className="size-5 rounded-full flex items-center justify-center text-[#A3A3A3] hover:text-[#0A0A0A] outline-none focus-visible:ring-2 focus-visible:ring-ring"><Info size={16} strokeWidth={1.5} /></button></TooltipTrigger>
@@ -218,7 +211,6 @@ export function AddPropertyWizard() {
                   )}
                 </h2>
                 <p className="text-sm leading-5 text-[#737373]">{STEPS[step].sub}</p>
-                </div>
               </div>
 
               {step === 0 && (

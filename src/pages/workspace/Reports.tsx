@@ -251,7 +251,7 @@ function RecipientDialog({ s, open, onClose }: { s: Schedule; open: boolean; onC
     toast.success(now ? `${s.name} sent to ${multi ? s.sendsTo : email}` : `${s.name} · schedule saved`, { action: { label: 'Undo', onClick: u.arm() } });
   };
   return (
-    <PanelModal open={open} onClose={onClose} eyebrow="Edit schedule" title={s.name} icon={AREA_ICON[s.reportId] ?? ChartBar} width={560}
+    <PanelModal open={open} onClose={onClose} eyebrow="Edit schedule" title={s.name} width={560}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} onClick={save}>{now ? 'Save and send' : 'Save'}</Button></>}>
       <SheetSection title="Send to">
         {multi ? <div className="text-sm text-[#0A0A0A]">{s.sendsTo}</div> : (
@@ -494,7 +494,7 @@ function ScheduleSheet({ id, hall, by, existing, onClose }: { id: string; hall: 
     toast.success(`${existing?.name ?? 'Occupancy'} won’t be sent any more`, { action: { label: 'Undo', onClick: u.arm() } });
   };
   return (
-    <PanelModal open onClose={onClose} width={560} eyebrow={existing ? 'Edit schedule' : 'New schedule'} title={existing?.name ?? 'Schedule this report'} icon={AREA_ICON[existing?.reportId ?? 'occupancy'] ?? ChartBar} meta={what}
+    <PanelModal open onClose={onClose} width={560} eyebrow={existing ? 'Edit schedule' : 'New schedule'} title={existing?.name ?? 'Schedule this report'} meta={what}
       left={existing && <Button variant="danger-ghost" icon={null} onClick={stop}>Stop sending</Button>}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} onClick={save}>{existing ? 'Save' : 'Schedule'}</Button></>}>
       <SheetSection title="When">

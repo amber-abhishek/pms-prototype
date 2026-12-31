@@ -147,8 +147,7 @@ export function TemplateDialog({ t, open, onClose, isNew, siblings }: { t: Templ
     toast.success(isNew ? `${name} created` : rentChanged && follow ? `${name} saved · ${follow} tenancies now ${money(next.rent)} / wk` : `${name} saved`);
   };
   return (
-    <PanelModal open={open} onClose={onClose} width={560} eyebrow={isNew ? 'New template' : 'Edit template'}
-      icon={tplIcon(v.name || t.name || '')[0]} title={<span className="block truncate">{isNew ? (v.name.trim() || 'New template') : t.name}</span>}
+    <PanelModal open={open} onClose={onClose} width={560} eyebrow={isNew ? 'New template' : 'Edit template'} title={<span className="block truncate">{isNew ? (v.name.trim() || 'New template') : t.name}</span>}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} disabled={!ok} onClick={save}>{isNew ? 'Create template' : rentChanged && follow ? `Save and update ${follow}` : 'Save'}</Button></>}>
       <>
         <SheetSection title="Template">
@@ -245,7 +244,7 @@ function FeeDialog({ f, type, open, onClose }: { f: Fee; type: FeeType; open: bo
     toast.success(`${type.name} saved`);
   };
   return (
-    <PanelModal open={open} onClose={onClose} width={560} eyebrow="Edit fee" title={type.name} icon={feeIcon(type.name)[0]}
+    <PanelModal open={open} onClose={onClose} width={560} eyebrow="Edit fee" title={type.name}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} disabled={!!amountErr} onClick={save}>Save</Button></>}>
         <>
           <SheetSection title="Applies to">
@@ -304,7 +303,6 @@ function AddFeeDialog({ open, onClose, onAdded }: { open: boolean; onClose: () =
   };
   return (
     <PanelModal open={open} onClose={onClose} width={560} eyebrow={stage === 'newType' ? 'New fee type' : 'New fee'}
-      icon={stage === 'config' && type ? feeIcon(type.name)[0] : Receipt}
       title={stage === 'type' ? 'New fee' : stage === 'newType' ? 'New fee type' : type?.name ?? 'New fee'}
       meta={stage === 'config' && type ? `${type.calc} · ${type.mandatory ? 'mandatory' : 'optional'} · ${type.refundable ? 'refundable' : 'not refundable'}` : undefined}
       right={stage === 'type' ? <><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} disabled={!typeId} onClick={() => setStage('config')}>Continue</Button></>

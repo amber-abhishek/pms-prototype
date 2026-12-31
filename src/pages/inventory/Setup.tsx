@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 import { Bed, Info, Buildings, Door, DoorOpen, House, Plus, Stack, Tag, Textbox, Trash, TreeStructure, X, type Icon } from '../../components/icons';
 import { Checkbox } from '../../components/shadcn/checkbox';
-import { Button, IconTile, PageHeading, Field, Input, PageHeader, Pill, SearchInput, type Tone, Sheet, Switch, Table, cx, toneDot, SheetHero, SheetRow, SheetSection, listNav, type SheetNav, avatarFx } from '../../components/ui';
+import { Button, IconTile, PageHeading, Field, Input, PageHeader, Pill, SearchInput, type Tone, Sheet, Switch, Table, cx, toneDot, SheetHero, SheetRow, SheetSection, listNav, type SheetNav } from '../../components/ui';
 import { useNavigate } from 'react-router-dom';
 import { choicesOf, invId, pickOneType, useInv, type Field as CField, type Property, type Structure, type TagDef } from '../../data/inventory';
 import { EditLink, FieldErr, LineTabs, levelIcon, levelTone, Modal, PanelModal, Picker, PropStack, PropStatus } from './common';
@@ -160,7 +160,6 @@ function NewLayoutDialog({ open, onClose, onCreated }: { open: boolean; onClose:
   };
   return (
     <PanelModal open={open} onClose={onClose} eyebrow="New layout" title="New property layout" width={560}
-      lead={<span className="size-10 shrink-0 rounded-[10px] flex items-center justify-center" style={avatarFx(GREY_FG)}><Stack size={20} strokeWidth={1.75} /></span>}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} disabled={!f.valid} onClick={create}>Create layout</Button></>}>
       <SheetSection title="Layout"><Field label="Name"><Input value={f.name} onChange={(e) => f.setName(e.target.value)} placeholder="e.g. Blocks with flats" /></Field></SheetSection>
       <SheetSection title="Levels · top first"><LevelsList levels={f.levels} setLevels={f.setLevels} locked={false} /></SheetSection>
@@ -250,7 +249,6 @@ function EditLayoutDialog({ s, open, onClose }: { s: Structure; open: boolean; o
   };
   return (
     <PanelModal open={open} onClose={onClose} eyebrow="Edit layout" title={s.name} width={560}
-      lead={(() => { const I = levelIcon(s.levels[0]?.name ?? ''); return <span className="size-10 shrink-0 rounded-[10px] flex items-center justify-center" style={avatarFx(GREY_FG)}><I size={20} strokeWidth={1.75} /></span>; })()}
       meta={locked ? `In use by ${s.properties} ${s.properties === 1 ? 'property' : 'properties'}, so levels can only be renamed.` : undefined}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} disabled={!f.valid} onClick={save}>Save</Button></>}>
       <SheetSection title="Layout"><Field label="Name"><Input value={f.name} onChange={(e) => f.setName(e.target.value)} placeholder="e.g. Blocks with flats" /></Field></SheetSection>
@@ -260,8 +258,6 @@ function EditLayoutDialog({ s, open, onClose }: { s: Structure; open: boolean; o
 }
 
 /* ---------------- Custom fields (Settings › Custom fields, 3058:2) ---------------- */
-/* Grey tone ink, the same the panel hero's icon tile uses. */
-const GREY_FG = '#64748B';
 const TYPES = ['Text', 'Number', 'Yes / no', 'Pick one', 'Date'];
 const isPickOne = (f: CField) => f.type.startsWith('Pick one');
 /** Answer type as shown: just "Pick one"; its options are listed under Details, so no count (2026-11-23). */
@@ -485,7 +481,7 @@ function FieldDialog({ f, open, onClose }: { f: CField | null; open: boolean; on
     toast.success(!f ? `${name.trim()} field created` : `${name.trim()} saved`);
   };
   return (
-    <PanelModal open={open} onClose={onClose} eyebrow={f ? 'Edit field' : 'New field'} title={f ? f.name : 'New custom field'} icon={Textbox} meta={f ? undefined : 'Pick the levels it appears on in each layout.'} width={f ? 560 : 640}
+    <PanelModal open={open} onClose={onClose} eyebrow={f ? 'Edit field' : 'New field'} title={f ? f.name : 'New custom field'} meta={f ? undefined : 'Pick the levels it appears on in each layout.'} width={f ? 560 : 640}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} disabled={!name.trim() || !!nameErr || !!choiceErr} onClick={save}>{f ? 'Save' : 'Create field'}</Button></>}>
       <SheetSection title="Field">
         <div className="grid grid-cols-2 gap-4">
@@ -667,7 +663,7 @@ function TagDialog({ t, open, onClose }: { t: TagDef | null; open: boolean; onCl
     toast.success(!t ? `${name} tag created` : `${name} saved`);
   };
   return (
-    <PanelModal open={open} onClose={onClose} eyebrow={t ? 'Edit tag' : 'New tag'} title={t?.label} icon={Tag} width={520}
+    <PanelModal open={open} onClose={onClose} eyebrow={t ? 'Edit tag' : 'New tag'} title={t?.label} width={520}
       right={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" icon={null} disabled={!name || clash} onClick={save}>{t ? 'Save' : 'Create tag'}</Button></>}>
       <SheetSection title="Tag" action={name ? <Pill tone={tone}>{name}</Pill> : undefined}>
         <div className="space-y-4">

@@ -750,6 +750,11 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 /* shadcn Input / Textarea / NativeSelect, styled in ./shadcn. */
 export const Input = (p: React.ComponentProps<typeof UIInput>) => <UIInput {...p} />;
 /* ---------- Dropdown: our own menu in place of the browser's native <select> list ---------- */
+/** A long menu opens at its current option (times, countries), not at the top. */
+export const showSelected = (el: HTMLElement | null) => {
+  const list = el?.parentElement;
+  if (el && list) list.scrollTop = el.offsetTop - (list.clientHeight - el.offsetHeight) / 2;
+};
 export type DropdownOption = { value: string; label: ReactNode; disabled?: boolean };
 export function Dropdown({ value, onChange, options, icon: I, className, ariaLabel, id, disabled, placeholder }: {
   value: string; onChange: (v: string) => void; options: DropdownOption[]; icon?: Icon; className?: string; ariaLabel?: string; id?: string; disabled?: boolean; placeholder?: string;
@@ -768,7 +773,7 @@ export function Dropdown({ value, onChange, options, icon: I, className, ariaLab
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-[var(--radix-dropdown-menu-trigger-width)] max-h-72">
         {options.map((o) => (
-          <DropdownMenuItem key={o.value} disabled={o.disabled} onSelect={() => onChange(o.value)}
+          <DropdownMenuItem key={o.value} ref={o.value === value ? showSelected : undefined} disabled={o.disabled} onSelect={() => onChange(o.value)}
             className={cx('justify-between gap-3 [&>svg]:text-primary', o.value === value && 'font-medium')}>
             <span className="truncate">{o.label}</span>{o.value === value && <CheckIcon size={14} />}
           </DropdownMenuItem>

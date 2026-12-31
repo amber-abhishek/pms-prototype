@@ -1,7 +1,7 @@
 import { FooterZone } from '../../components/headerCtx';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { SlidersHorizontal, CaretLeft, CaretRight, CaretUpDown, Check, Funnel, X, CheckCircle, RadioButton, Minus, MinusCircle, PencilSimple, Plus, MagnifyingGlass, WarningCircle, XCircle, Archive, Bed, Buildings, Door, DoorOpen, House, Key, Stack, type Icon } from '../../components/icons';
-import { Avatar, Button, ConfirmFrame, IconTile as ToneTile, Pill, Status, avatarFx, cx, isConfirmTitle, noAutoFocus, toneFg } from '../../components/ui';
+import { Avatar, Button, ConfirmFrame, IconTile as ToneTile, Pill, Status, cx, isConfirmTitle, noAutoFocus, toneFg } from '../../components/ui';
 import type { Tone } from '../../data/seed';
 import { Dialog, DialogBody, DialogCloseButton, DialogContent, DialogDescription, DialogFooter, DialogFrame, DialogTitle } from '../../components/shadcn/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../../components/shadcn/dropdown-menu';
@@ -143,14 +143,12 @@ export function InvModal({ open, onClose, title, width = 600, left, right, child
 /** A modal in the side panels' language (2026-11-19, memory pms-panel-v2-design-language): a 61px control bar with the
  *  flow in mono caps (+ an optional "STEP 1 OF 5"), then the ✕; a hero (20px Medium title, one grey line); the body as
  *  SheetSection cards; a 64px footer with `left` (Cancel) and `right` (the action). */
-export function PanelModal({ open, onClose, eyebrow, pos, title, meta, lead, icon: I, person, width = 640, left, right, children }: {
+export function PanelModal({ open, onClose, eyebrow, pos, title, meta, lead, person, width = 640, left, right, children }: {
   open: boolean; onClose: () => void; eyebrow: string; pos?: string; title?: ReactNode; meta?: ReactNode; width?: number; left?: ReactNode; right?: ReactNode; children: ReactNode;
-  /** The record's icon tile beside the headline, as in its panel's hero (2026-11-23). */ lead?: ReactNode;
-  /** Every headline carries the record's mark (2026-11-24): `icon` draws the neutral 40px tile its panel hero uses,
-   *  `person` the person's avatar; `lead` overrides both. */ icon?: Icon; person?: string;
+  /** What sits beside the headline: a person's avatar (`person`) or the record's own photo (`lead`). Never an icon (2026-12-30). */
+  lead?: ReactNode; person?: string;
 }) {
-  const mark = lead ?? (I ? <span className="size-10 shrink-0 rounded-[10px] flex items-center justify-center" style={avatarFx('#64748B')}><I size={20} strokeWidth={1.75} /></span>
-    : person ? <Avatar name={person} size={40} /> : null);
+  const mark = lead ?? (person ? <Avatar name={person} size={40} /> : null);
   const EYEBROW = 'font-mono text-[11px] leading-4 font-medium uppercase tracking-[0.04em]';
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>

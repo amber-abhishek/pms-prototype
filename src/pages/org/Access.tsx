@@ -192,7 +192,7 @@ function InviteDialog({ open, initialRole, onClose, onExisting }: { open: boolea
   };
 
   return (
-    <PanelModal open={open} onClose={onClose} eyebrow="New member" title="Invite a member" icon={UserPlus} width={560}
+    <PanelModal open={open} onClose={onClose} eyebrow="New member" title="Invite a member" width={560}
       right={<><Button onClick={onClose}>Cancel</Button>
         {existing ? <Button variant="primary" icon={null} onClick={() => onExisting(existing, role.id, hall)}>Change {first}’s access</Button>
           : <Button variant="primary" icon={null} onClick={send}>Send invite</Button>}</>}>

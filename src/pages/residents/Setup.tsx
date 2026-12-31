@@ -21,12 +21,8 @@ export function SetupPage() {
       <Toolbar>
         <Tabs value={tab} onChange={setTab} tabs={[{ id: 'desks', label: 'Desks and contacts' }, { id: 'categories', label: 'Repair categories' }]} />
       </Toolbar>
-      {/* Section cards at the page's left inset, like the other Residents pages (not centred). */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
-        <div className="w-full max-w-[864px] px-[calc(var(--gx,16px)+var(--cx,12px))] pt-4 pb-16 flex flex-col gap-4">
-          {tab === 'categories' ? <CategoriesTab adding={adding} onAddingChange={setAdding} /> : <DesksTab />}
-        </div>
-      </div>
+      {/* Both tabs are full-width tables, like the other Residents lists. */}
+      {tab === 'desks' ? <DesksTab /> : <CategoriesTab adding={adding} onAddingChange={setAdding} />}
     </>
   );
 }
